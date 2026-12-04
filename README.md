@@ -52,6 +52,13 @@ If you use nvm, run `nvm use` to select the Node 22.17.1 version in `.nvmrc`.
 
 7. Create an account and sign in. If email confirmation is enabled, confirm the email before signing in. Edit the balance on Home, edit bills or savings on Plan, and tap **Save plan** on Plan.
 
+## Google sign-in
+
+1. In Google Cloud, create a **Web application** OAuth client. Register your Supabase Auth callback, `https://<project-ref>.supabase.co/auth/v1/callback`, as an authorized redirect URI.
+2. Enable Google in the Supabase Auth provider settings and enter the Google client ID and secret there.
+3. In Supabase **Auth → URL Configuration**, add `safetospend:///` to the redirect allow list. For web, also add the exact app root URL for each environment, including the trailing slash.
+4. Test native sign-in in a development build or installed app. Expo Go can still be used for email sign-in. On web, test from the app's configured origin.
+
 ## Run the backend locally (optional)
 
 The mobile app uses the deployed API by default, so running the backend locally is not required. To work on the backend:

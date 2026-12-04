@@ -1,6 +1,8 @@
 import { AppButton } from "@/components/app-button";
 import { palette, ui } from "@/constants/design";
 import { supabase } from "@/lib/supabase";
+import Constants from "expo-constants";
+import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -9,13 +11,16 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  View,
 } from "react-native";
+
+const nativeGoogleRedirect = "safetospend:///";
 
 export function AuthScreen() {
   const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [messageKind, setMessageKind] = useState<"error" | "success">("error");
   const [focusedField, setFocusedField] = useState<"email" | "password" | null>(null);
   const [message, setMessage] = useState("");
@@ -30,7 +35,7 @@ export function AuthScreen() {
       setMessage("Use at least 8 characters for your password.");
       return;
     }
-    setBusy(true);
+    setBusy("email");
     setMessage("");
     try {
       const credentials = { email: email.trim(), password };
@@ -53,9 +58,50 @@ export function AuthScreen() {
           : "Unable to connect. Please try again.",
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
+  async function signInWithGoogle() {
+    if (!supabase || busy) return;
+
+    setMessageKind("error");
+    setMessage("");
+    const web = Platform.OS === "web";
+    if (!web && Constants.executionEnvironment === "storeClient") {
+      setMessage("Use a development or installed build to sign in with Google.");
+      return;
+    }
+
+    setBusy("google");
+    try {
+      const redirectTo = web ? new URL("/", window.location.origin).href : nativeGoogleRedirect;
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo, skipBrowserRedirect: !web },
+      });
+      if (error) throw error;
+      if (!data.url) throw new Error("Unable to open Google sign-in. Please try again.");
+      if (web) return;
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type !== "success") return;
+
+      const callback = new URL(result.url);
+      if (callback.href.split(/[?#]/, 1)[0] !== redirectTo) {
+        throw new Error("Unexpected Google sign-in redirect. Please try again.");
+      }
+      const code = callback.searchParams.get("code");
+      if (!code) throw new Error("Google sign-in did not complete. Please try again.");
+
+      const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
+      if (sessionError) throw sessionError;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to sign in with Google. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: "#fff" }}
@@ -118,10 +164,18 @@ export function AuthScreen() {
             {message}
           </Text>
         )}
-        <AppButton title={busy ? "Please wait…" : creating ? "Create account" : "Sign in"}
-          disabled={busy || !supabase} onPress={submit} />
+        <AppButton title={busy === "email" ? "Please wait…" : creating ? "Create account" : "Sign in"}
+          disabled={!!busy || !supabase} onPress={submit} />
+        <View style={styles.googleButton}>
+          <AppButton
+            title={busy === "google" ? "Connecting to Google…" : "Continue with Google"}
+            variant="secondary"
+            disabled={!!busy || !supabase}
+            onPress={signInWithGoogle}
+          />
+        </View>
         <AppButton title={creating ? "Already have an account? Sign in" : "New here? Create an account"}
-          variant="text" disabled={busy} onPress={() => {
+          variant="text" disabled={!!busy} onPress={() => {
             setCreating(!creating); setMessage(""); setPassword("");
           }} />
       </ScrollView>
@@ -169,6 +223,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 16,
   },
+  googleButton: { marginTop: 12 },
   message: { ...ui.error, marginBottom: 16 },
   focused: { borderColor: palette.accent, borderWidth: 2 },
 });

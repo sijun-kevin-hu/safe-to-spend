@@ -15,7 +15,8 @@ export const supabase =
           storage: isServerRender ? undefined : AsyncStorage,
           persistSession: !isServerRender,
           autoRefreshToken: !isServerRender,
-          detectSessionInUrl: false,
+          flowType: "pkce",
+          detectSessionInUrl: Platform.OS === "web" && !isServerRender,
         },
       })
     : null;
