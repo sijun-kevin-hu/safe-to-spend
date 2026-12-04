@@ -9,38 +9,15 @@ import { Screen } from "@/components/screen";
 import { palette, ui } from "@/constants/design";
 import { usePlan } from "@/context/plan-context";
 import { formatCurrency } from "@/lib/format";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Keyboard, StyleSheet, Text, View } from "react-native";
-
-import { useIsFocused } from "expo-router";
-
-type Action = "purchases" | "balance";
+import { useCallback, useRef, useState } from "react";
+import { Keyboard, StyleSheet, Text, View } from "react-native";
 
 export default function HomeScreen() {
   const { trackingPreference } = usePlan();
-  return <HomeMode key={trackingPreference} preference={trackingPreference ?? "purchases"} />;
+  return trackingPreference === "balance" ? <BalanceHome /> : <PurchaseHome />;
 }
 
-function HomeMode({ preference }: { preference: Action }) {
-  const [view, setView] = useState<Action>(preference);
-  const isFocused = useIsFocused();
-  useEffect(() => {
-    if (!isFocused || view === preference) return;
-    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      setView(preference);
-      return true;
-    });
-    return () => listener.remove();
-  }, [isFocused, view, preference]);
-  if (view === "purchases") return <PurchaseHome onBalance={() => setView("balance")} />;
-  return <BalanceHome onPurchases={preference === "purchases" ? () => setView("purchases") : undefined}
-    onUpdated={preference === "purchases" ? () => setView("purchases") : undefined} />;
-}
-
-function BalanceHome({ onPurchases, onUpdated }: {
-  onPurchases?: () => void;
-  onUpdated?: () => void;
-}) {
+function BalanceHome() {
   const { balance, balanceUpdatedAt, updateBalance, savingsReserved,
     validationError, billItems, purchases, saveState } = usePlan();
   const [draft, setDraft] = useState("");
@@ -65,7 +42,6 @@ function BalanceHome({ onPurchases, onUpdated }: {
     setNotice("Balance updated. Past purchases and income won’t be applied again.");
     setDraft("");
     setError("");
-    onUpdated?.();
   }
 
   return <><Screen>
@@ -80,21 +56,18 @@ function BalanceHome({ onPurchases, onUpdated }: {
       {purchases[0] && <Text style={styles.caption}>Last activity logged: {formatTimestamp(purchases[0].createdAt)}</Text>}
       <View style={styles.entry}>
         <Text accessibilityRole="header" style={ui.sectionTitle}>Balance check-in</Text>
-        <Text style={ui.body}>{!balanceUpdatedAt && onUpdated
-          ? "Set your starting balance once, then start logging purchases and income."
-          : "Check your balance in your banking app, then enter it here. No need to log purchases or income."}</Text>
+        <Text style={ui.body}>Check your balance in your banking app, then enter it here. No need to log purchases or income.</Text>
         <Text style={ui.label}>Current balance</Text>
         <CurrencyInput accessibilityLabel="Current balance" value={draft} error={!!error}
           onChangeText={(value) => { submitted.current = false; setDraft(value); setError(""); }} />
         {balanceUpdatedAt && <Text style={styles.caption}>Include your latest purchases and income. This replaces the balance above.</Text>}
         {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
         <AppButton title="Update balance" disabled={saveState !== "saved"} onPress={submit} />
-        <AppButton title={onUpdated ? "Back to logging" : "Log purchase or income"}
+        <AppButton title="Log purchase or income"
           variant="text" onPress={() => {
             Keyboard.dismiss();
             dismissConfirmation();
-            if (onPurchases) onPurchases();
-            else setActivityOpen(true);
+            setActivityOpen(true);
           }} />
       </View>
       {!!notice && <Text accessibilityLiveRegion="polite" style={ui.body}>{notice}</Text>}

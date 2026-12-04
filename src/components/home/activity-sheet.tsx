@@ -22,7 +22,7 @@ export function ActivitySheet({ onClose, onLogged }: { onClose: () => void; onLo
         </View>
         <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 20) }]}>
-          <ActivityContent compact onBalance={close} onSaved={(message) => {
+          <ActivityContent compact onSaved={(message) => {
             close();
             onLogged(message);
           }} />

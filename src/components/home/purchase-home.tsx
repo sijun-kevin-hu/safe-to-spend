@@ -11,22 +11,23 @@ import type { TransactionKind } from "@/lib/plan";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 
-export function PurchaseHome({ onBalance }: { onBalance: () => void }) {
+export function PurchaseHome() {
   const { savingsMethodMessage, dismissSavingsMethodMessage } = usePlan();
-  return <><Screen><ActivityContent onBalance={onBalance} /></Screen>
+  return <><Screen><ActivityContent /></Screen>
     {!!savingsMethodMessage && <Snackbar message={savingsMethodMessage} onDismiss={dismissSavingsMethodMessage} />}</>;
 }
 
-export function ActivityContent({ onBalance, compact = false, onSaved }: {
-  onBalance: () => void;
+export function ActivityContent({ compact = false, onSaved }: {
   compact?: boolean;
   onSaved?: (message: string) => void;
-}) {
-  const { balanceUpdatedAt, purchases, addTransaction,
+} = {}) {
+  const { balanceUpdatedAt, updateBalance, purchases, addTransaction,
     savingsMode, savingsValue, validationError, saveState, supportsIncome } = usePlan();
   const [kind, setKind] = useState<TransactionKind>("purchase");
   const isIncome = kind === "income";
   const entryName = isIncome ? "Income" : "Purchase";
+  const [startingBalance, setStartingBalance] = useState("");
+  const [settingBalance, setSettingBalance] = useState(false);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -50,10 +51,28 @@ export function ActivityContent({ onBalance, compact = false, onSaved }: {
     } else if (saveStarted.current) {
       saveStarted.current = false;
       setPendingConfirmation("");
+      setSettingBalance(false);
+      setStartingBalance("");
+      submitted.current = false;
       if (onSaved) onSaved(pendingConfirmation);
       else setNotice(pendingConfirmation);
     }
   }, [pendingConfirmation, saveState, onSaved]);
+
+  function submitStartingBalance() {
+    if (submitted.current || pendingConfirmation || saveState !== "saved" || balanceUpdatedAt) return;
+    const value = Number(startingBalance);
+    if (!startingBalance.trim() || !Number.isFinite(value) || Math.abs(value) > 1e12) {
+      setError("Enter a valid balance.");
+      return;
+    }
+    submitted.current = true;
+    Keyboard.dismiss();
+    setSettingBalance(true);
+    setPendingConfirmation("Starting balance saved.");
+    setError("");
+    updateBalance(value);
+  }
 
   function submit() {
     if (submitted.current || pendingConfirmation || saveState !== "saved" || !balanceUpdatedAt) return;
@@ -84,10 +103,17 @@ export function ActivityContent({ onBalance, compact = false, onSaved }: {
         <Text style={styles.monthTotal}>{formatCurrency(monthTotal)}</Text>
       </View>
     </>}
-    {!balanceUpdatedAt ? <View style={ui.card}>
+    {!balanceUpdatedAt || settingBalance ? <View style={ui.card}>
       <Text style={ui.sectionTitle}>Start with your balance</Text>
       <Text style={ui.body}>Set your current balance once. Purchases subtract from it; income adds to it.</Text>
-      <AppButton title="Set starting balance" onPress={onBalance} />
+      <Text style={ui.label}>Starting balance</Text>
+      <CurrencyInput accessibilityLabel="Starting balance" value={startingBalance} error={!!error}
+        editable={!pendingConfirmation}
+        onChangeText={(value) => { setStartingBalance(value); setError(""); }} />
+      {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
+      <AppButton title="Save starting balance" disabled={!!pendingConfirmation || saveState !== "saved"}
+        onPress={submitStartingBalance} />
+      <SaveStatus />
     </View> : <View style={ui.card}>
       <View style={styles.toggle}>
         {(["purchase", "income"] as const).map((value) => <View key={value} style={styles.toggleOption}>

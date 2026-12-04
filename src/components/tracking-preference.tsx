@@ -1,11 +1,12 @@
-import { PayPeriodPicker, defaultPayPeriod } from "./pay-period-picker";
+import { PayFrequencyPicker, PaydayPicker, defaultPayPeriod } from "./pay-period-picker";
 import { AppButton } from "@/components/app-button";
 import { Screen } from "@/components/screen";
 import { palette, ui } from "@/constants/design";
 import { usePlan } from "@/context/plan-context";
+import { payFrequencies } from "@/lib/pay-period";
 import type { TrackingPreference } from "@/lib/plan";
-import { useState, type PropsWithChildren } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, type PropsWithChildren } from "react";
+import { BackHandler, StyleSheet, Text, View } from "react-native";
 
 const choices = [
   { value: "purchases", title: "Log purchases & income", description: "Log money in and out. See what’s safe to spend as you go." },
@@ -32,21 +33,57 @@ export function TrackingPreferencePicker({ value, onChange }: {
   </View>;
 }
 
+type OnboardingStep = "tracking" | "period" | "payday";
+
 export function TrackingOnboarding({ children }: PropsWithChildren) {
   const { trackingPreference, setTrackingPreference, payPeriod, setPayPeriod, supportsPayPeriod } = usePlan();
-  const [period, setPeriod] = useState(defaultPayPeriod);
+  const [period, setPeriod] = useState(() => payPeriod ?? defaultPayPeriod());
   const [choice, setChoice] = useState<TrackingPreference>("purchases");
-  if (trackingPreference && (payPeriod || !supportsPayPeriod)) return children;
+  const [step, setStep] = useState<OnboardingStep>(trackingPreference ? "period" : "tracking");
+  const previousStep = step === "payday" ? "period" : step === "period" && !trackingPreference ? "tracking" : null;
+  const complete = !!trackingPreference && (!!payPeriod || !supportsPayPeriod);
+  const steps: OnboardingStep[] = [
+    ...(!trackingPreference ? ["tracking" as const] : []),
+    ...(supportsPayPeriod && !payPeriod ? ["period" as const, "payday" as const] : []),
+  ];
+
+  useEffect(() => {
+    if (complete || !previousStep) return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      setStep(previousStep);
+      return true;
+    });
+    return () => listener.remove();
+  }, [complete, previousStep]);
+
+  function finish() {
+    if (!trackingPreference) setTrackingPreference(choice);
+    if (supportsPayPeriod && !payPeriod) setPayPeriod(period);
+  }
+
+  if (complete) return children;
   return <Screen>
-    <Text style={ui.label}>Welcome to Safe to Spend</Text>
-    <Text accessibilityRole="header" style={ui.title}>{trackingPreference ? "Plan until your next payday" : "Keep up with money in and out"}</Text>
-    {!trackingPreference && <TrackingPreferencePicker value={choice} onChange={setChoice} />}
-    {supportsPayPeriod && <PayPeriodPicker value={period} onChange={setPeriod} />}
-    <Text style={ui.body}>You can change your Home view and pay period in Plan anytime.</Text>
-    <AppButton title="Continue" disabled={!choice} onPress={() => {
-      if (!trackingPreference) setTrackingPreference(choice);
-      if (supportsPayPeriod) setPayPeriod(period);
-    }} />
+    <Text style={ui.label}>Getting started · {steps.indexOf(step) + 1} of {steps.length}</Text>
+    <Text accessibilityRole="header" style={ui.title}>{step === "tracking"
+      ? "How would you like to track?"
+      : step === "period" ? "How often do you get paid?" : "When’s your next payday?"}</Text>
+    {step === "tracking" && <>
+      <TrackingPreferencePicker value={choice} onChange={setChoice} />
+      <AppButton title="Continue" onPress={() => {
+        if (supportsPayPeriod && !payPeriod) setStep("period");
+        else finish();
+      }} />
+    </>}
+    {step === "period" && <PayFrequencyPicker value={period} onChange={value => {
+      setPeriod(value);
+      setStep("payday");
+    }} />}
+    {step === "payday" && <>
+      <Text style={ui.body}>{payFrequencies.find(f => f.value === period.frequency)?.label}</Text>
+      <PaydayPicker value={period} onChange={setPeriod} />
+      <AppButton title="Get started" onPress={finish} />
+    </>}
+    {previousStep && <AppButton title="Back" variant="text" onPress={() => setStep(previousStep)} />}
   </Screen>;
 }
 
