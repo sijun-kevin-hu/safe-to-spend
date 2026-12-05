@@ -201,11 +201,21 @@ test('CSV history metadata survives persistence and cannot masquerade as balance
 
 test('pay periods validate all schedules, preserve anchors, and default legacy plans to null', () => {
   assert.equal(planSchema.parse(base).payPeriod, null);
-  for (const frequency of ['weekly', 'biweekly', 'semimonthly', 'monthly', 'bimonthly']) {
+  for (const frequency of ['weekly', 'biweekly', 'semimonthly', 'monthly', 'bimonthly', 'irregular']) {
     const payPeriod = { frequency, nextPayday: '2028-02-29' };
     assert.deepEqual(planSchema.parse({ ...base, payPeriod }).payPeriod, payPeriod);
   }
   for (const payPeriod of [{frequency:'daily', nextPayday:'2026-11-20'}, {frequency:'monthly', nextPayday:'2026-02-30'}, {frequency:'weekly'}]) {
     assert.equal(planSchema.safeParse({ ...base, payPeriod }).success, false);
   }
+});
+
+
+test('irregular review snapshots preserve history and savings unless balance is explicitly changed',()=>{
+ const start={id:'start',kind:'balance_check_in',amount:0,createdAt:'2026-12-01T12:00:00.000Z',balanceBefore:null,balanceAfter:100};
+ const reviewed=planSchema.parse({...base,balance:100,payPeriod:{frequency:'irregular',nextPayday:'2027-01-15'},purchases:[start]});
+ assert.deepEqual(reviewed.purchases,[start]);assert.equal(reviewed.balance,100);assert.equal(reviewed.savingsAmount,75);
+ const correction={id:'review',kind:'balance_check_in',amount:-10,createdAt:'2026-12-05T12:00:00.000Z',balanceBefore:100,balanceAfter:90};
+ assert.equal(planSchema.parse({...reviewed,balance:90,purchases:[correction,start]}).purchases.length,2);
+ assert.equal(planSchema.safeParse({...reviewed,payPeriod:{frequency:'irregular',nextPayday:'2027-02-30'}}).success,false);
 });

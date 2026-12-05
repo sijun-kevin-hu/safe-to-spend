@@ -1,4 +1,4 @@
-import { billsReserved as reserveBills, periodEnd, type PayPeriod } from "@/lib/pay-period";
+import { billsReserved as reserveBills, periodEnd, needsPlanReview, planReviewError, type PayPeriod } from "@/lib/pay-period";
 import { toDateOnly } from "@/lib/format";
 import { AppState } from "react-native";
 import { importHistory } from "@/lib/activity-csv";
@@ -38,6 +38,9 @@ type PlanContextValue = {
   payPeriod: PayPeriod | null;
   setPayPeriod: (value: PayPeriod) => void;
   supportsPayPeriod: boolean;
+  supportsIrregularPeriods: boolean;
+  reviewDue: boolean;
+  reviewPlan: (balance: number, endDate: string) => void;
   billsReserved: number;
   periodEnd: string | null;
   saveState: SaveState;
@@ -280,6 +283,17 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
     setTracking(next);
   }
 
+  function reviewPlan(value: number, endDate: string) {
+    if (pendingAction.current || saveState !== "saved" || validationError) throw new Error("Wait for your plan to finish saving.");
+    if (!initialPlan.supportsIrregularPeriods || payPeriod?.frequency !== "irregular") throw new Error("Irregular planning is not available yet.");
+    const error = planReviewError(String(value), endDate, toDateOnly(new Date()));
+    if (error) throw new Error(error);
+    pendingAction.current = true;
+    const amount = Math.round(value * 100) / 100;
+    if (!tracking.balanceUpdatedAt || amount !== tracking.balance) updateBalance(amount);
+    setPayPeriod({ frequency: "irregular", nextPayday: endDate });
+  }
+
   function previewActivity(id: string, edit: ActivityEdit | null) {
     return reviseActivity(tracking, id, edit);
   }
@@ -304,6 +318,8 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
   return (
     <PlanContext.Provider value={{
       payPeriod, setPayPeriod, supportsPayPeriod: initialPlan.supportsPayPeriod === true,
+      supportsIrregularPeriods: initialPlan.supportsIrregularPeriods === true,
+      reviewDue: needsPlanReview(payPeriod, today), reviewPlan,
       billsReserved: reserveBills(billItems, payPeriod, today),
       periodEnd: payPeriod ? periodEnd(payPeriod, today) : null,
       supportsCsvImport: initialPlan.supportsCsvImport === true, importActivity,

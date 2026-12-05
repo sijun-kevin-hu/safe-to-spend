@@ -208,3 +208,16 @@ test('pay periods require validation and exact server confirmation', async () =>
     await assert.rejects(requestPlan('preview', plan));
   } finally { global.fetch = previous; }
 });
+
+test('irregular periods require an explicit API capability and exact saved end date', async () => {
+  const originalFetch=global.fetch;
+  const plan={...input,payPeriod:{frequency:'irregular',nextPayday:'2027-06-01'}};
+  let response={...plan,savingsReserved:0,supportsPayPeriod:true,supportsIrregularPeriods:true};
+  global.fetch=async()=>({ok:true,json:async()=>response});
+  try {
+    assert.equal((await requestPlan('preview',plan)).supportsIrregularPeriods,true);
+    response={...response,supportsIrregularPeriods:false};await assert.rejects(requestPlan('preview',plan));
+    response={...response,supportsIrregularPeriods:true,payPeriod:{frequency:'irregular',nextPayday:'2027-06-02'}};
+    await assert.rejects(requestPlan('preview',plan));
+  } finally { global.fetch=originalFetch; }
+});

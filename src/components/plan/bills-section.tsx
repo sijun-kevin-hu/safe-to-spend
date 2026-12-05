@@ -15,7 +15,7 @@ const repeatLabel = (value: BillRepeat) => billRepeats.find((option) => option.v
 const localDate = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(y, m - 1, d); };
 
 export function BillsSection() {
-  const { billItems, setBillItems, saveState, supportsRecurringBills, billReminder } = usePlan();
+  const { billItems, setBillItems, saveState, supportsRecurringBills, billReminder, payPeriod } = usePlan();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [managedId, setManagedId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
@@ -57,7 +57,9 @@ export function BillsSection() {
     <View style={styles.summary}>
       <Text style={ui.label}>Set aside for bills</Text>
       <Text style={styles.total}>{formatCurrency(billsTotal)}</Text>
-      <Text style={ui.body}>Reserves overdue bills and repeated payments due before your next payday. Marking paid won’t change your balance.</Text>
+      <Text style={ui.body}>{payPeriod?.frequency === "irregular"
+        ? "Reserves overdue bills and repeat payments through your planning end date. Marking paid won’t change your balance."
+        : "Reserves overdue bills and repeated payments due before your next payday. Marking paid won’t change your balance."}</Text>
     </View>
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.sectionTitle}>Bill reminders</Text>

@@ -85,6 +85,7 @@ export type StoredPlan = PlanInput & {
   supportsActivityEditing?: boolean;
   supportsCsvImport?: boolean;
   supportsPayPeriod?: boolean;
+  supportsIrregularPeriods?: boolean;
   savingsReserved: number;
   supportsIncome: boolean;
   supportsRecurringBills: boolean;

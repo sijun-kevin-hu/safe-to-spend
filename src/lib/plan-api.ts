@@ -83,6 +83,9 @@ export async function requestPlan(
     if (plan?.payPeriod && (!value.supportsPayPeriod || payPeriod?.frequency !== plan.payPeriod.frequency || payPeriod?.nextPayday !== plan.payPeriod.nextPayday)) {
       throw new Error("The server did not save your pay period. Please update the API.");
     }
+    if (plan?.payPeriod?.frequency === "irregular" && !value.supportsIrregularPeriods) {
+      throw new Error("The server does not support irregular planning. Please update the API.");
+    }
     const activityRevision = value.activityRevision ?? 0;
     if (!Number.isSafeInteger(activityRevision) || activityRevision < 0) throw new Error("Invalid activity revision.");
     if (plan && activityRevision !== (plan.activityRevision ?? 0)) throw new Error("Your activity changes were not saved.");
@@ -119,6 +122,7 @@ export async function requestPlan(
     )) throw new Error("The server did not save your balance or transactions. Please update the API.");
     return {
       payPeriod, supportsPayPeriod: value.supportsPayPeriod === true,
+      supportsIrregularPeriods: value.supportsIrregularPeriods === true,
       activityRevision,
       supportsActivityEditing: value.supportsActivityEditing === true,
       supportsCsvImport: value.supportsCsvImport === true,

@@ -5,6 +5,7 @@ import { AppButton } from "@/components/app-button";
 import { Screen } from "@/components/screen";
 import { palette, ui } from "@/constants/design";
 import { usePlan } from "@/context/plan-context";
+import { toDateOnly } from "@/lib/format";
 import { payFrequencies } from "@/lib/pay-period";
 import type { TrackingPreference } from "@/lib/plan";
 import { useEffect, useRef, useState, type PropsWithChildren } from "react";
@@ -38,7 +39,7 @@ export function TrackingPreferencePicker({ value, onChange }: {
 type OnboardingStep = "tracking" | "period" | "payday" | "setup";
 
 export function TrackingOnboarding({ children }: PropsWithChildren) {
-  const { trackingPreference, setTrackingPreference, payPeriod, setPayPeriod, supportsPayPeriod,
+  const { trackingPreference, setTrackingPreference, payPeriod, setPayPeriod, supportsPayPeriod, supportsIrregularPeriods,
     balance, balanceUpdatedAt, purchases, billItems, updateBalance, setBillItems,
     savingsMode, savingsValue, supportsRecurringBills, supportsSavingsTasks, changeSavingsMode, setSavingsValue, saveState } = usePlan();
   const [needsGuide] = useState(() => !trackingPreference);
@@ -48,6 +49,7 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
     bill: null,
     savingsPercentage: savingsMode === "income" ? savingsValue : "10",
   }));
+  const [periodError, setPeriodError] = useState("");
   const [finishing, setFinishing] = useState(false);
   const submitted = useRef(false);
   const saveStarted = useRef(false);
@@ -94,6 +96,9 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
   }
 
   function start() {
+    if (period.frequency === "irregular" && period.nextPayday <= toDateOnly(new Date())) {
+      setPeriodError("Choose a future end date."); return;
+    }
     if (needsGuide) setStep("setup");
     else finish();
   }
@@ -111,7 +116,8 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
     <Text style={ui.label}>Your preferences · {steps.indexOf(step) + 1} of {steps.length}</Text>
     <Text accessibilityRole="header" style={ui.title}>{step === "tracking"
       ? "How would you like to track?"
-      : step === "period" ? "How often do you get paid?" : "When’s your next payday?"}</Text>
+      : step === "period" ? "How often do you get paid?"
+      : period.frequency === "irregular" ? "How long should this money last?" : "When’s your next payday?"}</Text>
     {step === "tracking" && <>
       <TrackingPreferencePicker value={choice} onChange={setChoice} />
       <AppButton title="Continue" disabled={saveState !== "saved"} onPress={() => {
@@ -119,13 +125,14 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
         else start();
       }} />
     </>}
-    {step === "period" && <PayFrequencyPicker value={period} onChange={value => {
-      setPeriod(value);
-      setStep("payday");
-    }} />}
+    {step === "period" && <>
+      <PayFrequencyPicker value={period} onChange={value => { setPeriod(value); setPeriodError(""); }} allowIrregular={supportsIrregularPeriods} />
+      <AppButton title="Continue" disabled={saveState !== "saved"} onPress={() => setStep("payday")} />
+    </>}
     {step === "payday" && <>
       <Text style={ui.body}>{payFrequencies.find(f => f.value === period.frequency)?.label}</Text>
-      <PaydayPicker value={period} onChange={setPeriod} />
+      <PaydayPicker value={period} onChange={value => { setPeriod(value); setPeriodError(""); }} />
+      {!!periodError && <Text accessibilityRole="alert" style={ui.error}>{periodError}</Text>}
       <AppButton title={needsGuide ? "Continue" : "Get started"} onPress={start} disabled={saveState !== "saved"} />
     </>}
     {previousStep && <AppButton title="Back" variant="text" onPress={() => setStep(previousStep)} />}

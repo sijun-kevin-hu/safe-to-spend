@@ -53,7 +53,7 @@ export default function PlanScreen() {
         <Text style={ui.body}>Set aside money for savings and upcoming bills.</Text>
         <PlanCard title="Pay period"
           amount={payFrequencies.find(f => f.value === payPeriod?.frequency)?.label ?? "Choose your period"}
-          description={periodEnd ? `Until ${formatBillDate(periodEnd)} · Change your schedule` : "Match safe to spend to your payday"}
+          description={periodEnd ? `${payPeriod?.frequency === "irregular" ? "Planned through" : "Until"} ${formatBillDate(periodEnd)} · Change your dates` : "Match safe to spend to your payday"}
           onPress={() => openSection("period")} />
         <PlanCard
           title="Savings"

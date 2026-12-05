@@ -12,7 +12,7 @@ app.use(allowCrossOrigin);
 app.use(express.json({ limit: "1mb" }));
 const port = Number(process.env.PORT) || 3000;
 
-type PlanResponse = (Plan & { supportsIncome: true; supportsRecurringBills: true; supportsIncomeSavings: boolean; supportsSavingsTasks: boolean; supportsActivityEditing: boolean; supportsCsvImport: boolean; supportsPayPeriod: true }) | { error: string };
+type PlanResponse = (Plan & { supportsIncome: true; supportsRecurringBills: true; supportsIncomeSavings: boolean; supportsSavingsTasks: boolean; supportsActivityEditing: boolean; supportsCsvImport: boolean; supportsPayPeriod: true, supportsIrregularPeriods: true }) | { error: string };
 type AuthResponse = { id: string; email: string | null } | { error: string };
 type ProfileResponse = Profile | null | { error: string };
 
@@ -122,6 +122,7 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
     res.json({
       payPeriod: null,
       supportsPayPeriod: true,
+      supportsIrregularPeriods: true,
       activityRevision: 0,
       supportsActivityEditing: true,
       supportsCsvImport: true,
@@ -169,7 +170,7 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
     return;
   }
 
-  res.json({ ...result.data, supportsIncome: true, supportsRecurringBills: true, supportsIncomeSavings: incomeSavings.supported, supportsSavingsTasks: incomeSavings.supported, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true });
+  res.json({ ...result.data, supportsIncome: true, supportsRecurringBills: true, supportsIncomeSavings: incomeSavings.supported, supportsSavingsTasks: incomeSavings.supported, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
 });
 
 app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
@@ -267,7 +268,7 @@ app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
     }
   }
 
-  res.json({ ...savedPlan, supportsIncome: true, supportsRecurringBills: true, supportsIncomeSavings: incomeSavings.supported, supportsSavingsTasks: incomeSavings.supported, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true });
+  res.json({ ...savedPlan, supportsIncome: true, supportsRecurringBills: true, supportsIncomeSavings: incomeSavings.supported, supportsSavingsTasks: incomeSavings.supported, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
 });
 
 app.listen(port, () => {
