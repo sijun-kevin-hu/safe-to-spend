@@ -23,6 +23,7 @@ import {
   type PlanInput,
   type StoredPlan,
 } from "@/lib/plan";
+import { useBillReminders } from "@/lib/bill-reminders";
 import { useSavingsReminders } from "@/lib/savings-reminders";
 import { requestPlan } from "@/lib/plan-api";
 import type { Bill } from "@/types/bill";
@@ -49,6 +50,7 @@ type PlanContextValue = {
   savingsTasks: SavingsTask[];
   markSavingsSaved: (id: string) => void;
   reminder: ReturnType<typeof useSavingsReminders>;
+  billReminder: ReturnType<typeof useBillReminders>;
   savingsMethodMessage: string;
   dismissSavingsMethodMessage: () => void;
   supportsIncome: boolean;
@@ -162,6 +164,7 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
     }
   }
   const [billItems, setBillItems] = useState(initialPlan.billItems);
+  const [reminderBills, setReminderBills] = useState(initialPlan.billItems);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [savingsMethodMessage, setSavingsMethodMessage] = useState("");
   const pendingTransfer = useRef<string | null>(null);
@@ -202,6 +205,7 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
   useEffect(() => {
     const autosave = new Autosave(initialInput, async (plan) => {
       await requestPlan(userId, plan);
+      setReminderBills(plan.billItems);
       const mode = plan.savingsIncomeAmount != null ? "incomeAmount" : plan.savingsIncomePercentage != null ? "income" : plan.savingsPercentage != null ? "percentage" : "amount";
       if (pendingMethod.current === mode) {
         pendingMethod.current = null;
@@ -260,6 +264,7 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
   }
 
   const tasks = savingsTasks({ ...tracking, incomeSavingsReserved: savingsReserved });
+  const billReminder = useBillReminders(userId, reminderBills, today);
   const reminder = useSavingsReminders(userId, tasks.filter(t => !t.savedAt).length, saveState === "saved");
   useEffect(() => { if (saveState === "saved") pendingAction.current = false; }, [saveState]);
   function completeSavings(id: string) {
@@ -303,7 +308,7 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
       periodEnd: payPeriod ? periodEnd(payPeriod, today) : null,
       supportsCsvImport: initialPlan.supportsCsvImport === true, importActivity,
       supportsActivityEditing: initialPlan.supportsActivityEditing === true, previewActivity, changeActivity,
-      supportsSavingsTasks: initialPlan.supportsSavingsTasks === true, savingsTasks: tasks, markSavingsSaved: completeSavings, reminder,
+      supportsSavingsTasks: initialPlan.supportsSavingsTasks === true, savingsTasks: tasks, markSavingsSaved: completeSavings, reminder, billReminder,
       savingsMethodMessage, dismissSavingsMethodMessage: () => setSavingsMethodMessage(""),
       saveState, balance, trackingPreference, setTrackingPreference,
       supportsIncome: initialPlan.supportsIncome,

@@ -1,11 +1,13 @@
 import { PayFrequencyPicker, PaydayPicker, defaultPayPeriod } from "./pay-period-picker";
+import { GuidedSetup, type SetupDraft } from "@/components/guided-setup";
+import { SaveStatus } from "@/components/plan/save-status";
 import { AppButton } from "@/components/app-button";
 import { Screen } from "@/components/screen";
 import { palette, ui } from "@/constants/design";
 import { usePlan } from "@/context/plan-context";
 import { payFrequencies } from "@/lib/pay-period";
 import type { TrackingPreference } from "@/lib/plan";
-import { useEffect, useState, type PropsWithChildren } from "react";
+import { useEffect, useRef, useState, type PropsWithChildren } from "react";
 import { BackHandler, StyleSheet, Text, View } from "react-native";
 
 const choices = [
@@ -33,10 +35,22 @@ export function TrackingPreferencePicker({ value, onChange }: {
   </View>;
 }
 
-type OnboardingStep = "tracking" | "period" | "payday";
+type OnboardingStep = "tracking" | "period" | "payday" | "setup";
 
 export function TrackingOnboarding({ children }: PropsWithChildren) {
-  const { trackingPreference, setTrackingPreference, payPeriod, setPayPeriod, supportsPayPeriod } = usePlan();
+  const { trackingPreference, setTrackingPreference, payPeriod, setPayPeriod, supportsPayPeriod,
+    balance, balanceUpdatedAt, purchases, billItems, updateBalance, setBillItems,
+    savingsMode, savingsValue, supportsRecurringBills, supportsSavingsTasks, changeSavingsMode, setSavingsValue, saveState } = usePlan();
+  const [needsGuide] = useState(() => !trackingPreference);
+  const [replayingSetup] = useState(() => !!balanceUpdatedAt || Number(balance) !== 0 || purchases.length > 0 || billItems.length > 0);
+  const [setupDraft, setSetupDraft] = useState<SetupDraft>(() => ({
+    balance: balanceUpdatedAt || Number(balance) !== 0 ? balance : "",
+    bill: null,
+    savingsPercentage: savingsMode === "income" ? savingsValue : "10",
+  }));
+  const [finishing, setFinishing] = useState(false);
+  const submitted = useRef(false);
+  const saveStarted = useRef(false);
   const [period, setPeriod] = useState(() => payPeriod ?? defaultPayPeriod());
   const [choice, setChoice] = useState<TrackingPreference>("purchases");
   const [step, setStep] = useState<OnboardingStep>(trackingPreference ? "period" : "tracking");
@@ -48,30 +62,61 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
   ];
 
   useEffect(() => {
-    if (complete || !previousStep) return;
+    if (complete || finishing || step === "setup" || !previousStep) return;
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
       setStep(previousStep);
       return true;
     });
     return () => listener.remove();
-  }, [complete, previousStep]);
+  }, [complete, finishing, step, previousStep]);
 
-  function finish() {
+  useEffect(() => {
+    if (!finishing) return;
+    if (saveState !== "saved") saveStarted.current = true;
+    else if (saveStarted.current) setFinishing(false);
+  }, [finishing, saveState]);
+
+  function finish(draft: SetupDraft | null = null) {
+    if (submitted.current || saveState !== "saved") return;
+    submitted.current = true;
+    setFinishing(true);
     if (!trackingPreference) setTrackingPreference(choice);
     if (supportsPayPeriod && !payPeriod) setPayPeriod(period);
+    if (draft) {
+      if (!balanceUpdatedAt || Number(draft.balance) !== Number(balance)) updateBalance(Number(draft.balance));
+      const bill = draft.bill;
+      if (bill) setBillItems(current => [...current, bill]);
+      if (supportsSavingsTasks && !draft.keepSavings) {
+        changeSavingsMode("income");
+        setSavingsValue(draft.savingsPercentage);
+      }
+    }
   }
 
+  function start() {
+    if (needsGuide) setStep("setup");
+    else finish();
+  }
+
+  if (finishing) return <Screen>
+    <Text accessibilityRole="header" style={ui.title}>Saving your setup</Text>
+    <SaveStatus />
+  </Screen>;
   if (complete) return children;
+  if (step === "setup") return <GuidedSetup draft={setupDraft} onChange={setSetupDraft}
+    onBack={() => setStep(supportsPayPeriod && !payPeriod ? "payday" : "tracking")}
+    onFinish={finish} supportsRecurringBills={supportsRecurringBills} supportsSavingsTasks={supportsSavingsTasks}
+    ready={saveState === "saved"} existingBillCount={billItems.length} keepExistingSavings={replayingSetup} />;
   return <Screen>
-    <Text style={ui.label}>Getting started · {steps.indexOf(step) + 1} of {steps.length}</Text>
+    <Text style={ui.label}>Your preferences · {steps.indexOf(step) + 1} of {steps.length}</Text>
     <Text accessibilityRole="header" style={ui.title}>{step === "tracking"
       ? "How would you like to track?"
       : step === "period" ? "How often do you get paid?" : "When’s your next payday?"}</Text>
     {step === "tracking" && <>
       <TrackingPreferencePicker value={choice} onChange={setChoice} />
-      <AppButton title="Continue" onPress={() => {
+      <AppButton title="Continue" disabled={saveState !== "saved"} onPress={() => {
         if (supportsPayPeriod && !payPeriod) setStep("period");
-        else finish();
+        else start();
       }} />
     </>}
     {step === "period" && <PayFrequencyPicker value={period} onChange={value => {
@@ -81,9 +126,10 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
     {step === "payday" && <>
       <Text style={ui.body}>{payFrequencies.find(f => f.value === period.frequency)?.label}</Text>
       <PaydayPicker value={period} onChange={setPeriod} />
-      <AppButton title="Get started" onPress={finish} />
+      <AppButton title={needsGuide ? "Continue" : "Get started"} onPress={start} disabled={saveState !== "saved"} />
     </>}
     {previousStep && <AppButton title="Back" variant="text" onPress={() => setStep(previousStep)} />}
+    {saveState !== "saved" && <SaveStatus />}
   </Screen>;
 }
 

@@ -15,7 +15,7 @@ const repeatLabel = (value: BillRepeat) => billRepeats.find((option) => option.v
 const localDate = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(y, m - 1, d); };
 
 export function BillsSection() {
-  const { billItems, setBillItems, saveState, supportsRecurringBills } = usePlan();
+  const { billItems, setBillItems, saveState, supportsRecurringBills, billReminder } = usePlan();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [managedId, setManagedId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
@@ -58,6 +58,21 @@ export function BillsSection() {
       <Text style={ui.label}>Set aside for bills</Text>
       <Text style={styles.total}>{formatCurrency(billsTotal)}</Text>
       <Text style={ui.body}>Reserves overdue bills and repeated payments due before your next payday. Marking paid won’t change your balance.</Text>
+    </View>
+    <View style={ui.card}>
+      <Text accessibilityRole="header" style={ui.sectionTitle}>Bill reminders</Text>
+      {billReminder.available ? <>
+        <Text style={ui.body}>Around 9 AM, the day before and on the due date.</Text>
+        <AppButton title={billReminder.enabled ? "Turn off reminders" : "Turn on reminders"}
+          selected={billReminder.enabled} variant="secondary" disabled={billReminder.busy}
+          onPress={() => void billReminder.toggle()} />
+        <Text style={styles.caption}>On this phone. Open the app regularly to keep reminders current.</Text>
+        {!!billReminder.error && <Text accessibilityRole="alert" style={ui.error}>{billReminder.error}</Text>}
+        {billReminder.needsSettings && <AppButton title="Open phone settings" variant="text"
+          onPress={() => void billReminder.openSettings()} />}
+        {!!billReminder.error && billReminder.enabled && <AppButton title="Retry reminders" variant="text"
+          disabled={billReminder.busy} onPress={billReminder.retry} />}
+      </> : <Text style={ui.body}>Get bill reminders in the mobile app.</Text>}
     </View>
     {!!notice && <Text accessibilityLiveRegion="polite" style={ui.body}>{notice}</Text>}
     {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
@@ -108,8 +123,8 @@ export function BillsSection() {
   </>;
 }
 
-function BillEditor({ editor, ready, supportsRecurringBills, onSave, onCancel }: {
-  editor: Editor; ready: boolean; supportsRecurringBills: boolean;
+export function BillEditor({ editor, ready, supportsRecurringBills, onSave, onCancel, submitLabel }: {
+  editor: Editor; ready: boolean; supportsRecurringBills: boolean; submitLabel?: string;
   onSave: (bill: Bill) => void; onCancel: () => void;
 }) {
   const { mode, bill } = editor;
@@ -193,13 +208,14 @@ function BillEditor({ editor, ready, supportsRecurringBills, onSave, onCancel }:
         </View>}
       </>}
       {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
-      <AppButton title={mode === "add" ? "Add bill" : "Save changes"} disabled={!ready} onPress={submit} />
+      <AppButton title={submitLabel ?? (mode === "add" ? "Add bill" : "Save changes")} disabled={!ready} onPress={submit} />
       <AppButton title="Cancel" variant="text" onPress={onCancel} />
     </View>
   </>;
 }
 
 const styles = StyleSheet.create({
+  caption: { color: palette.muted, fontSize: 13, lineHeight: 19 },
   summary: { backgroundColor: palette.soft, padding: 20, borderRadius: 16, gap: 8 },
   total: { ...ui.money, fontSize: 28 },
   heading: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 },

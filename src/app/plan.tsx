@@ -13,12 +13,19 @@ import { payFrequencies } from "@/lib/pay-period";
 import { formatBillDate, formatCurrency } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { BackHandler, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 
 type Section = "overview" | "savings" | "bills" | "tracking" | "period";
 
 export default function PlanScreen() {
   const [section, setSection] = useState<Section>("overview");
+  const { section: requestedSection } = useLocalSearchParams<{ section?: string }>();
+  const router = useRouter();
+  useEffect(() => {
+    if (requestedSection !== "bills") return;
+    setSection("bills");
+    router.setParams({ section: undefined });
+  }, [requestedSection, router]);
   const { savingsMethodMessage, dismissSavingsMethodMessage, trackingPreference, setTrackingPreference, savingsReserved, savingsMode, savingsValue, billItems } = usePlan();
   const isFocused = useIsFocused();
   const { billsReserved: billsTotal, payPeriod, periodEnd } = usePlan();
