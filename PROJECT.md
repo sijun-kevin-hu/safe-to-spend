@@ -2,7 +2,7 @@
 
 ## Overview
 
-Safe to Spend is a privacy-first mobile app that gives users one clear answer: how much money they can safely spend after accounting for upcoming bills and a savings goal.
+Safe to Spend is a privacy-first mobile app that gives users one clear answer: how much money they can safely spend after accounting for upcoming bills, with an independent savings goal tracker.
 
 The app is based on personal-finance interviews conducted for CS4261. Most interviewees relied on banking apps to check balances and transactions but did not consistently budget. Common barriers included effort, boredom, stress, variable income, forgetting to update a tracker, and privacy concerns about connecting financial accounts. The product should complement banking apps instead of duplicating them.
 
@@ -13,7 +13,7 @@ Help people make a quick spending decision without requiring them to track every
 The core calculation is:
 
 ```text
-safe to spend = current balance - upcoming bills - savings goal
+safe to spend = current balance - upcoming bills
 ```
 
 ## Product Principles
@@ -58,23 +58,23 @@ safe to spend = current balance - upcoming bills - savings goal
 - Income represents money already received and not yet included in the working balance. Purchases decrease the balance; income increases it. Updating the balance replaces it, preserves history, and never reapplies old entries. Balance check-in users do not need to log either purchases or income. Their Log purchase or income action opens a keyboard-aware bottom sheet over Home with the shared entry form. A confirmed purchase/income save dismisses the sheet and shows a success snackbar on Home for five seconds, with manual dismissal. Validation failures and failed saves keep the sheet open; retries do not announce success early. Done, tapping the backdrop, or the system back action also dismisses it; no page navigation is required. Logging-mode users keep the full activity Home.
 - Balance and history are saved in the same plan snapshot; repeated transaction IDs and autosave retries do not apply amounts again. Descriptions are optional and limited to 120 characters. The existing `purchases` JSONB/API field holds purchase, income, and balance_check_in entries; missing `kind` means a legacy purchase. New entries record balanceBefore and balanceAfter. Check-in amounts represent the signed change, including zero; a starting balance uses null for balanceBefore and zero for its unknown change. Older entries remain visible without invented balance details. No SQL migration is required for this extension.
 - The API advertises `supportsIncome: true`. Income submission is disabled when the loaded API lacks that capability, preventing an older API from storing income as a purchase. Save confirmation also checks entry kinds. Production now includes income and balance-history support. Avoid older API/client versions once income entries exist because they cannot preserve their meaning.
-- Home calculates spending room from committed balance, bills, and savings. Balance drafts require Update balance. Of balance savings recalculate from the current balance. From income reserves a chosen percentage only when received income is logged; purchases and balance check-ins leave that reserve unchanged.
-- Activity supports loading older entries 20 at a time. Tapping any entry opens a keyboard-aware detail sheet to edit its amount and description or confirm deletion. Check-ins edit the absolute balance; later check-ins remain authoritative when history is corrected. Income allocations can be corrected explicitly, with linked savings receipts updated or removed together. A balance preview appears before confirmation; success follows confirmed persistence, with failed saves retried. Activity revisions protect corrected history from stale snapshots. Refunds, advanced history search, and concurrent multi-device merging remain out of scope.
+- Sprint 5: Home calculates spending room from committed balance and upcoming bills. Savings is an independent goal tracker in both tracking modes. Goal changes, current savings corrections, and manual contributions never change the tracked balance or spending budget. Income no longer creates savings allocations. Balance drafts require Update balance.
+- Activity supports loading older entries 20 at a time. Tapping any entry opens a keyboard-aware detail sheet to edit its amount and description or confirm deletion. Check-ins edit the absolute balance; later check-ins remain authoritative when history is corrected. Historical linked savings receipts remain supported during activity corrections; the retired allocation setting is no longer editable. A balance preview appears before confirmation; success follows confirmed persistence, with failed saves retried. Activity revisions protect corrected history from stale snapshots. Refunds, advanced history search, and concurrent multi-device merging remain out of scope.
 
 - Keep the safe-to-spend amount immediately visible as the primary experience.
 - Do not require users to enter each purchase or navigate through a separate purchase-checking flow.
-- Make the result trustworthy by showing which upcoming bills and savings amount were reserved.
+- Make the result trustworthy by showing the upcoming bills reserved in the calculation; savings progress stays separate.
 - Reconsider a planned-purchase calculator only if user testing shows that people want added reassurance for large purchases.
 - Use progressive disclosure: require only an available balance, while bills and savings tools remain optional and discoverable.
 - Keep the Home screen focused on the current safe-to-spend amount, a short calculation breakdown, and quick balance updates.
-- Put individual bills, savings strategies, and other advanced controls in a separate Plan area rather than presenting every form on Home.
+- Put individual bills, savings goals, and other advanced controls in a separate Plan area rather than presenting every form on Home.
 - If optional reserves are missing, explicitly tell the user that the result currently uses only the information provided.
 - Keep additions focused on the approved Home/Plan flow and optional tracking preference; prioritize physical-device, REST backend, Git, partner, and documentation evidence afterward.
 - Build the backend with Node.js, Express, and TypeScript so the mobile app and API use the same language and package-management workflow.
 - Add authentication and user-specific plan storage only after the basic health and plan endpoints work, keeping bank connections and financial credentials out of scope.
 - Use Supabase for hosted PostgreSQL storage and authentication while retaining Express as the custom REST API and business-logic layer.
-- Legacy savings amount and balance percentage are alternative nullable inputs: fixed amount stores only `savingsAmount`, percentage stores only `savingsPercentage`, and no savings stores both as null. Reject plans that set both. Calculate `savingsReserved` from the selected input rather than storing it as the user's choice. Percentage savings use the nonnegative current balance as the base, rounded to cents, and recalculate when balance changes.
-- Automatic saves require a valid balance and savings setting. Show pending/failure status, retry while mounted, and keep sign-out unavailable until saved. Unsaved edits are not a durable offline queue; keep the app open until saved.
+- Retain legacy savings setting columns, pending reserves, and historical allocations/transfer receipts as compatibility data. They no longer drive any calculations. `savingsReserved` remains in API responses as zero. A separate nullable `savings_tracker` JSONB column stores `{ goal, current, contributions }`. Legacy completed transfers seed current savings only when a tracker does not yet exist; pending reserves are not money already saved. The old derived `savings_goal` column is preserved and never reinterpreted as a target.
+- Automatic saves require a valid balance; savings forms validate amounts before changing the saved snapshot. Show pending/failure status, retry while mounted, and keep sign-out unavailable until saved. Unsaved edits are not a durable offline queue; keep the app open until saved.
 
 ## Possible Stretch Features
 
@@ -103,6 +103,8 @@ safe to spend = current balance - upcoming bills - savings goal
 - Git and GitHub
 
 ## Current Progress
+
+- Sprint 5 removes Set Aside, automatic income/fixed/percentage allocations, reserve deductions, allocation inputs during onboarding/activity edits, task completion transfers, and future allocation reminders. Plan now offers a savings goal, editable current savings, manual contributions/history, and progress. Both Home modes and the calculation disclosure use balance minus bills only. Manual savings never changes balance or purchase history. Existing savings data is retained; opening the app does not rewrite plans. New saves confirm every tracker field, and older APIs disable tracker writes instead of silently dropping them. Migration `20261207003750_independent_savings_tracker.sql` adds nullable storage without rewriting existing rows or changing RLS. Local verification: 72 frontend tests, 29 backend tests, frontend/backend TypeScript, backend build, web/iOS/Android exports, synthetic browser flows in both modes including failed-save/retry/reload at 320/390/1280px, and disposable PostgreSQL migration/preservation checks. Hosted migration, API deployment, live authenticated checks, and physical-device verification remain pending. The older progress entries below describe earlier releases and are superseded where savings behavior differs.
 
 - Irregular-income onboarding offers “Irregular / no fixed payday,” followed by “How long should this money last?” with Two weeks, One month, or a custom future date. Frequency choices require Continue; Back preserves drafts. Home shows “Planned through [date]” without rolling the date or assuming future income. On the end date, Review your plan replaces the spending estimate until the user confirms their balance and a new end date. The review sheet links to bills/savings, preserves reserves and history, and creates no duplicate check-in for an unchanged balance. Failed saves retain the sheet and retry the same snapshot. Bill reserves include payments through the selected date, including overdue obligations. The additive migration `20261205162717_irregular_planning_periods.sql` is applied; all nine existing plan rows were confirmed unchanged. The API is deployed READY. Frontend/backend TypeScript, backend build, 75 frontend tests, 22 backend tests, web/iOS/Android exports, and synthetic browser checks at 320/390/1280px passed. Live authenticated save/reload remains unverified: automatic approval review rejected creating a disposable production auth account because auth-record creation and credential handling lacked explicit authorization. No account was created. Physical-device testing remains pending.
 

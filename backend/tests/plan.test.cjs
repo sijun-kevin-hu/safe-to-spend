@@ -10,16 +10,16 @@ const base = {
   billItems: [],
 };
 
-test('fixed amount plans calculate the reserved amount', () => {
+test('legacy fixed amounts survive but no longer reserve spending money', () => {
   const plan = planSchema.parse(base);
   assert.equal(plan.savingsPercentage, null);
   assert.equal(plan.savingsAmount, 75);
-  assert.equal(plan.savingsReserved, 75);
+  assert.equal(plan.savingsReserved, 0);
 });
 
-test('API computes a percentage reserve from the current balance', () => {
+test('legacy percentage settings no longer recalculate a reserve', () => {
   const percentagePlan = { ...base, savingsAmount: null, savingsPercentage: 12.5 };
-  assert.equal(planSchema.parse(percentagePlan).savingsReserved, 154.32);
+  assert.equal(planSchema.parse(percentagePlan).savingsReserved, 0);
   assert.equal(planSchema.parse({ ...percentagePlan, balance: -50 }).savingsReserved, 0);
 });
 
@@ -37,19 +37,12 @@ test('legacy savingsGoal requests become fixed amounts', () => {
   const legacy = planSchema.parse({ balance: 500, savingsGoal: 80, billItems: [] });
   assert.equal(legacy.savingsAmount, 80);
   assert.equal(legacy.savingsPercentage, null);
-  assert.equal(legacy.savingsReserved, 80);
+  assert.equal(legacy.savingsReserved, 0);
 });
 
-test('API allows no savings but rejects two savings methods', () => {
-  assert.equal(planSchema.safeParse({
-    ...base,
-    savingsAmount: null,
-    savingsPercentage: null,
-  }).success, true);
-  assert.equal(planSchema.safeParse({
-    ...base,
-    savingsPercentage: 10,
-  }).success, false);
+test('legacy savings data remains compatible with existing storage constraints',()=>{
+ assert.equal(planSchema.safeParse({...base,savingsPercentage:10}).success,false);
+ assert.equal(planSchema.parse({...base,savingsAmount:null}).savingsReserved,0);
 });
 
 test('tracking preferences and purchase history survive API validation', () => {
@@ -134,15 +127,14 @@ test('recurring bill templates survive validation and keep only the supplied unp
   assert.equal(planSchema.safeParse({ ...base, billItems: [bill, bill] }).success, false);
 });
 
-test('income-based reserves are independent of balance and mutually exclusive with legacy methods', () => {
+test('legacy income settings and reserve survive without affecting spending room', () => {
   const input = { ...base, savingsAmount: null, savingsIncomePercentage: 10, incomeSavingsReserved: 200 };
-  for (const balance of [1500, 100, 0, -20]) assert.equal(planSchema.parse({ ...input, balance }).savingsReserved, 200);
-  assert.equal(planSchema.parse({ ...input, savingsIncomePercentage: 20 }).savingsReserved, 200);
+  for (const balance of [1500, 100, 0, -20]) assert.equal(planSchema.parse({ ...input, balance }).savingsReserved, 0);
+  assert.equal(planSchema.parse({ ...input, savingsIncomePercentage: 20 }).savingsReserved, 0);
   assert.equal(planSchema.parse(base).savingsIncomePercentage, null);
   assert.equal(planSchema.parse(base).incomeSavingsReserved, 0);
   for (const invalid of [
     { savingsIncomePercentage: -1 }, { savingsIncomePercentage: 101 }, { incomeSavingsReserved: -1 },
-    { savingsAmount: 20 }, { savingsPercentage: 10 },
   ]) assert.equal(planSchema.safeParse({ ...input, ...invalid }).success, false);
 });
 
@@ -218,4 +210,20 @@ test('irregular review snapshots preserve history and savings unless balance is 
  const correction={id:'review',kind:'balance_check_in',amount:-10,createdAt:'2026-12-05T12:00:00.000Z',balanceBefore:100,balanceAfter:90};
  assert.equal(planSchema.parse({...reviewed,balance:90,purchases:[correction,start]}).purchases.length,2);
  assert.equal(planSchema.safeParse({...reviewed,payPeriod:{frequency:'irregular',nextPayday:'2027-02-30'}}).success,false);
+});
+
+test('independent savings preserve goals and contributions without affecting balance or reserves',()=>{
+ const savingsTracker={goal:2000,current:350,contributions:[{id:'one',amount:50,createdAt:'2026-11-15T12:00:00.000Z'}]};
+ for(const trackingPreference of ['purchases','balance']) {
+  const plan=planSchema.parse({...base,trackingPreference,savingsTracker});
+  assert.equal(plan.balance,base.balance);
+  assert.equal(plan.savingsReserved,0);
+  assert.deepEqual(plan.savingsTracker,savingsTracker);
+  assert.deepEqual(planSchema.parse(JSON.parse(JSON.stringify(plan))).savingsTracker,savingsTracker);
+ }
+ for(const invalid of [
+  {...savingsTracker,current:-1},{...savingsTracker,goal:-1},{...savingsTracker,current:Infinity},
+  {...savingsTracker,contributions:[savingsTracker.contributions[0],savingsTracker.contributions[0]]},
+  {...savingsTracker,contributions:[{...savingsTracker.contributions[0],amount:0}]},
+ ]) assert.equal(planSchema.safeParse({...base,savingsTracker:invalid}).success,false);
 });

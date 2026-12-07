@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export function ActivityDetail({ entry, onClose, onSaved }: {
   entry: ActivityEntry; onClose: () => void; onSaved: (message: string) => void;
 }) {
-  const { balance, saveState, validationError, supportsActivityEditing, previewActivity, changeActivity } = usePlan();
+  const { balance, saveState,  supportsActivityEditing, previewActivity, changeActivity } = usePlan();
   const insets = useSafeAreaInsets();
   const checkIn = entry.kind === "balance_check_in";
   const transfer = entry.kind === "savings_transfer";
@@ -21,22 +21,21 @@ export function ActivityDetail({ entry, onClose, onSaved }: {
     : transfer ? "Moved to savings" : income ? "Income" : "Purchase";
   const [amount, setAmount] = useState(String(checkIn ? entry.balanceAfter : entry.amount));
   const [note, setNote] = useState(entry.note ?? "");
-  const [allocation, setAllocation] = useState(String(entry.savingsAllocated ?? 0));
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   const started = useRef(false);
   const submitted = useRef(false);
   const busy = !!pending;
-  const edit = { amount: Number(amount), note, ...(income && entry.savingsAllocated !== undefined ? { savingsAllocated: Number(allocation) } : {}) };
+  const edit = { amount: Number(amount), note };
   let preview: ReturnType<typeof previewActivity> | undefined;
   let previewError = "";
   try {
-    if (!deleting && (!amount.trim() || (income && entry.savingsAllocated !== undefined && !allocation.trim()))) throw new Error("Enter an amount.");
+    if (!deleting && !amount.trim()) throw new Error("Enter an amount.");
     preview = previewActivity(entry.id, deleting ? null : edit);
   } catch (failure) { previewError = failure instanceof Error ? failure.message : "Check the amount."; }
   const changed = deleting || edit.amount !== (checkIn ? entry.balanceAfter : entry.amount)
-    || note.trim() !== (entry.note ?? "") || (income && entry.savingsAllocated !== undefined && edit.savingsAllocated !== entry.savingsAllocated);
+    || note.trim() !== (entry.note ?? "");
 
   useEffect(() => {
     if (!pending) return;
@@ -84,11 +83,6 @@ export function ActivityDetail({ entry, onClose, onSaved }: {
                 maxLength={120} editable={!busy} style={ui.input} placeholder="Add a description"
                 placeholderTextColor={palette.muted} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} />
             </View>
-            {income && entry.savingsAllocated !== undefined && <View style={styles.field}>
-              <Text style={ui.label}>Set aside for savings</Text>
-              <CurrencyInput accessibilityLabel="Set aside for savings" value={allocation} onChangeText={setAllocation} editable={!busy} />
-              <Text style={styles.caption}>Keep or correct the amount set aside for this income.</Text>
-            </View>}
             {transfer && <Text style={ui.body}>Corrects the recorded savings amount and its linked income. No money is moved between accounts.</Text>}
           </>}
           {entry.historyOnly && !deleting && <Text style={ui.body}>Imported history. Editing this record updates your activity and monthly totals; your current balance and savings stay unchanged.</Text>}
@@ -103,13 +97,12 @@ export function ActivityDetail({ entry, onClose, onSaved }: {
               : "Your safe-to-spend amount will update with your balance."}</Text>
           </View>}
           {!!(error || previewError) && !busy && <Text accessibilityRole="alert" style={ui.error}>{error || previewError}</Text>}
-          {!!validationError && <Text style={ui.error}>{validationError}</Text>}
           {!supportsActivityEditing && <Text style={ui.body}>Activity editing isn’t available on this server yet.</Text>}
           {busy ? <><SaveStatus /><Text accessibilityLiveRegion="polite" style={ui.body}>
             {saveState === "error" ? "Your changes are waiting to save. Keep the app open; we’ll retry automatically." : "Saving your changes…"}
           </Text></> : <>
             <AppButton title={deleting ? "Delete activity" : "Save changes"} variant={deleting ? "danger" : "primary"}
-              disabled={!preview || !changed || saveState !== "saved" || !!validationError || !supportsActivityEditing} onPress={submit} />
+              disabled={!preview || !changed || saveState !== "saved" || !supportsActivityEditing} onPress={submit} />
             <AppButton title={deleting ? "Keep activity" : "Delete activity"} variant="text"
               disabled={saveState !== "saved" || !supportsActivityEditing} onPress={() => { Keyboard.dismiss(); setError(""); setDeleting(!deleting); }} />
           </>}

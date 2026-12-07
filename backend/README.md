@@ -56,11 +56,11 @@ Tracking preferences now belong to `profiles`, while balances and purchase histo
 
 This project does not preserve tracking preferences previously stored in `plans`.
 
-The plan contract accepts one savings strategy: `savingsAmount`, `savingsPercentage`, `savingsIncomePercentage`, or none. These inputs are nullable and mutually exclusive. Responses include the calculated `savingsReserved`, which percentage plans derive from the nonnegative current balance and round to cents.
+Sprint 5 replaces savings allocation with an independent tracker. Apply `../supabase/migrations/20261207003750_independent_savings_tracker.sql` before deploying the updated API, then release the client. The nullable `savings_tracker` JSONB column stores `{ goal: number | null, current: number, contributions: { id, amount, createdAt }[] }`. Existing rows and RLS are unchanged. Goals/current totals and contribution records are validated and returned exactly; manual savings never applies a purchase, transfer, or balance deduction.
 
-The database keeps the old `savings_goal` column populated with the calculated reserve during rollout. New clients do not use it as an input.
+`GET /plan` returns `supportsSavingsTracker` and the tracker, with `savingsReserved: 0`, `supportsIncomeSavings: false`, and `supportsSavingsTasks: false`. Legacy allocation settings, pending reserves, historical income allocations, transfer receipts, and the old derived `savings_goal` column are retained as data. A null tracker derives an initial current total from completed transfers only; reads never persist that derived tracker. Pending reserve amounts and the old `savings_goal` are not treated as saved money or a new target. The client persists the tracker only with an actual plan edit.
 
-For rollout compatibility, requests from an older client containing only `savingsGoal` are interpreted as fixed-amount savings.
+When the storage column is available, `PUT /plan` requires `savingsTracker`; older clients receive 409 instead of overwriting the new contract. A missing migration disables tracker writes with 503 and leaves reads available. An older API cannot confirm new tracker saves: the client checks the capability and every goal/current/contribution field. Hosted migration and API deployment for Sprint 5 remain pending.
 
 Frontend changes save automatically through `PUT /plan`; the API still validates the whole plan and uses the authenticated user's RLS policy. There is no database migration runner configured, so deploying code alone does not apply the SQL.
 
@@ -75,7 +75,7 @@ node --test tests/plan.test.cjs
 
 The existing `purchases` array holds purchase, income, and balance_check_in activity entries. Purchase/income entries contain a positive `amount`, `id`, ISO `createdAt`, optional `note` (up to 120 characters), and optional `kind` (`purchase` or `income`). New entries include `balanceBefore` and `balanceAfter`. Balance check-ins use `kind: "balance_check_in"`, require before/after balances, and store a signed change in `amount` (including zero). A starting balance has `balanceBefore: null` and `amount: 0`. Validation rejects partial or inconsistent snapshots. Entries without a kind remain legacy purchases.
 
-The client applies each entry once to the working balance and sends the resulting balance and complete history together in `PUT /plan`. The API validates and stores that snapshot without applying amounts again. A balance check-in replaces the working balance while retaining history. Percentage savings still derive from the current balance.
+The client applies each entry once to the working balance and sends the resulting balance and complete history together in `PUT /plan`. The API validates and stores that snapshot without applying amounts again. A balance check-in replaces the working balance while retaining history. Savings is tracked independently; percentage settings no longer affect spending calculations.
 
 Plan responses advertise `supportsIncome: true`. The client prevents income submission against older APIs and checks that saved entry kinds were preserved. This change reuses the existing JSONB column and requires no additional database migration. Deploy the API before the income-aware client, and avoid older API/client versions once income entries exist.
 

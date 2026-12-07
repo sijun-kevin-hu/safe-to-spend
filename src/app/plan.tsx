@@ -26,7 +26,7 @@ export default function PlanScreen() {
     setSection("bills");
     router.setParams({ section: undefined });
   }, [requestedSection, router]);
-  const { savingsMethodMessage, dismissSavingsMethodMessage, trackingPreference, setTrackingPreference, savingsReserved, savingsMode, savingsValue, billItems } = usePlan();
+  const { savingsMessage, dismissSavingsMessage, trackingPreference, setTrackingPreference, savingsTracker, billItems } = usePlan();
   const isFocused = useIsFocused();
   const { billsReserved: billsTotal, payPeriod, periodEnd } = usePlan();
 
@@ -50,15 +50,15 @@ export default function PlanScreen() {
       {section !== "overview" && <AppButton title="‹ Back to Plan" variant="text" onPress={() => openSection("overview")} />}
       {section === "overview" && <>
         <Text accessibilityRole="header" style={ui.title}>Your plan</Text>
-        <Text style={ui.body}>Set aside money for savings and upcoming bills.</Text>
+        <Text style={ui.body}>Track your savings goals and upcoming bills.</Text>
         <PlanCard title="Pay period"
           amount={payFrequencies.find(f => f.value === payPeriod?.frequency)?.label ?? "Choose your period"}
           description={periodEnd ? `${payPeriod?.frequency === "irregular" ? "Planned through" : "Until"} ${formatBillDate(periodEnd)} · Change your dates` : "Match safe to spend to your payday"}
           onPress={() => openSection("period")} />
         <PlanCard
           title="Savings"
-          amount={Number.isFinite(savingsReserved) ? formatCurrency(savingsReserved) : "—"}
-          description={savingsMode === "incomeAmount" ? `${formatCurrency(Number(savingsValue))} per income` : savingsMode === "income" ? `${savingsValue || "0"}% of logged income` : savingsMode === "percentage" ? `${savingsValue || "0"}% of current balance` : "Fixed amount · Set aside"}
+          amount={formatCurrency(savingsTracker.current)}
+          description={savingsTracker.goal ? `Saved toward ${formatCurrency(savingsTracker.goal)} · View progress` : "Current savings · Add a goal"}
           onPress={() => openSection("savings")}
         />
         <PlanCard
@@ -85,7 +85,7 @@ export default function PlanScreen() {
       <SaveStatus />
       {section === "overview" && <PlanActions />}
     </Screen>
-    {!!savingsMethodMessage && <Snackbar message={savingsMethodMessage} onDismiss={dismissSavingsMethodMessage} />}
+    {!!savingsMessage && <Snackbar message={savingsMessage} onDismiss={dismissSavingsMessage} />}
     </>
   );
 }

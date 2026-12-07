@@ -6,7 +6,7 @@ const messages = {
   saved: "All changes saved automatically.",
   pending: "Changes waiting to save…",
   saving: "Saving changes…",
-  invalid: "Enter valid balance and savings values to save your changes.",
+  invalid: "Enter a valid balance to save your changes.",
   error: "Changes not saved yet. Retrying automatically. Keep the app open.",
 };
 

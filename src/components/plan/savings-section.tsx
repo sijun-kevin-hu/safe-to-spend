@@ -1,41 +1,84 @@
+import { AppButton } from "@/components/app-button";
 import { CurrencyInput } from "@/components/currency-input";
+import { SaveStatus } from "@/components/plan/save-status";
 import { palette, ui } from "@/constants/design";
 import { usePlan } from "@/context/plan-context";
 import { formatCurrency } from "@/lib/format";
-import { Keyboard, Pressable, Text, View } from "react-native";
+import { savingsProgress } from "@/lib/plan";
+import { useEffect, useRef, useState } from "react";
+import { Keyboard, Text, View } from "react-native";
 
 export function SavingsSection() {
-  const { savingsMode, changeSavingsMode, savingsValue, setSavingsValue, savingsReserved,
-    validationError, supportsSavingsTasks, saveState } = usePlan();
-  const fixed = savingsMode === "incomeAmount";
-  const legacy = savingsMode === "amount" || savingsMode === "percentage";
+  const { savingsTracker, updateSavings, contributeSavings, supportsSavingsTracker, saveState } = usePlan();
+  const [goal, setGoal] = useState(savingsTracker.goal === null ? "" : String(savingsTracker.goal));
+  const [current, setCurrent] = useState(String(savingsTracker.current));
+  const [amount, setAmount] = useState("");
+  const [visibleCount, setVisibleCount] = useState(20);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const saving = useRef(false);
+  const submitting = useRef(false);
+  useEffect(() => {
+    if (saveState !== "saved") { saving.current = true; return; }
+    if (saving.current) {
+      saving.current = false;
+      submitting.current = false;
+      setPending(false);
+      setAmount("");
+      setCurrent(String(savingsTracker.current));
+    }
+  }, [saveState, savingsTracker.current]);
+  const ready = supportsSavingsTracker && saveState === "saved" && !pending;
+  const progress = savingsProgress(savingsTracker);
+  function submit(contribution: boolean) {
+    if (!ready || submitting.current) return;
+    try {
+      if (contribution && !amount.trim()) throw new Error("Enter a savings contribution of at least $0.01.");
+      if (contribution) contributeSavings(Number(amount));
+      else updateSavings(goal, current);
+      Keyboard.dismiss();
+      setError("");
+      // Unchanged values cause no save cycle.
+      if (contribution || (goal.trim() ? Math.round(Number(goal) * 100) / 100 : null) !== savingsTracker.goal || Math.round(Number(current) * 100) / 100 !== savingsTracker.current) {
+        submitting.current = true;
+        setPending(true);
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to record savings."); }
+  }
   return <>
     <Text accessibilityRole="header" style={ui.title}>Savings</Text>
+    <Text style={ui.body}>Track your goal and money you’ve saved. Savings entries do not change your spending budget or tracked balance.</Text>
+    {!supportsSavingsTracker && <Text accessibilityRole="alert" style={ui.error}>Savings tracking is unavailable right now. Your existing savings history is preserved.</Text>}
     <View style={ui.card}>
-      <Text style={ui.label}>From each income</Text>
-      {legacy && <Text style={ui.body}>Your previous reserve is kept below. Choose how to save from future income.</Text>}
-      <View role="radiogroup" aria-label="Savings method" style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        {(["income", "incomeAmount"] as const).map(mode => <Pressable key={mode} role="radio" aria-checked={savingsMode === mode}
-          disabled={!supportsSavingsTasks || saveState !== "saved" || !!validationError} aria-disabled={!supportsSavingsTasks || saveState !== "saved" || !!validationError}
-          onPress={() => { Keyboard.dismiss(); changeSavingsMode(mode); }}
-          style={({ pressed }) => ({ minHeight: 48, padding: 12, flexGrow: 1, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 2,
-            borderColor: savingsMode === mode ? palette.accent : palette.border, backgroundColor: savingsMode === mode ? palette.soft : palette.surface, opacity: pressed || !supportsSavingsTasks ? 0.5 : 1 })}>
-          <Text style={{ color: palette.text, fontWeight: "600" }}>{mode === "income" ? "Percentage" : "Fixed amount"}</Text>
-        </Pressable>)}
-      </View>
-      {!supportsSavingsTasks && <Text style={ui.error}>Update the API to use income savings.</Text>}
-      {!legacy && <>
-        <Text style={ui.label}>{fixed ? "Amount per income" : "Percentage per income"}</Text>
-        <CurrencyInput accessibilityLabel={fixed ? "Income savings amount" : "Income savings percentage"} symbol={fixed ? "$" : "%"}
-          value={savingsValue} onChangeText={setSavingsValue} error={!!validationError} editable={supportsSavingsTasks} />
-        <Text style={ui.body}>{fixed ? "Up to this amount from each income you log." : !validationError ? `Every $100 logged → ${formatCurrency(Number(savingsValue))} set aside.` : "Choose a percentage from 0 to 100."}</Text>
-      </>}
-      {!!validationError && <Text accessibilityRole="alert" style={ui.error}>{validationError}</Text>}
+      <Text style={ui.label}>Current savings</Text>
+      <Text selectable style={[ui.money, { fontSize: 32 }]}>{formatCurrency(savingsTracker.current)}</Text>
+      {savingsTracker.goal !== null && savingsTracker.goal > 0 ? <>
+        <Text style={ui.body}>{formatCurrency(savingsTracker.current)} of {formatCurrency(savingsTracker.goal)} · {Math.round(progress * 100)}%</Text>
+        <View accessibilityRole="progressbar" accessibilityLabel="Savings progress" accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+          style={{ height: 12, borderRadius: 6, backgroundColor: palette.soft, overflow: "hidden" }}>
+          <View style={{ height: 12, width: `${progress * 100}%`, backgroundColor: palette.accent }} />
+        </View>
+      </> : <Text style={ui.body}>Add a goal to see your progress.</Text>}
     </View>
-    <View style={[ui.card, { backgroundColor: palette.soft }]}>
-      <Text style={ui.label}>Set aside</Text>
-      <Text style={[ui.money, { fontSize: 32 }]}>{formatCurrency(savingsReserved)}</Text>
-      <Text style={ui.body}>Already kept out of safe-to-spend.</Text>
+    <View style={ui.card}>
+      <Text style={ui.label}>Savings goal (optional)</Text>
+      <CurrencyInput accessibilityLabel="Savings goal" value={goal} onChangeText={setGoal} editable={ready} />
+      <Text style={ui.label}>Current savings</Text>
+      <CurrencyInput accessibilityLabel="Current savings" value={current} onChangeText={setCurrent} editable={ready} />
+      <AppButton title="Save savings details" disabled={!ready} onPress={() => submit(false)} />
     </View>
+    <View style={ui.card}>
+      <Text style={ui.label}>Add savings</Text>
+      <CurrencyInput accessibilityLabel="Savings contribution" value={amount} onChangeText={setAmount} editable={ready} />
+      <AppButton title="Add savings" disabled={!ready} onPress={() => submit(true)} />
+      {!!savingsTracker.contributions.length && <Text style={ui.body}>Contributions</Text>}
+      {savingsTracker.contributions.slice(0, visibleCount).map(entry => <View key={entry.id} style={ui.row}>
+        <Text style={ui.body}>{new Date(entry.createdAt).toLocaleDateString()}</Text>
+        <Text selectable style={ui.money}>{formatCurrency(entry.amount)}</Text>
+      </View>)}
+      {visibleCount < savingsTracker.contributions.length && <AppButton title="Show older contributions" variant="text" onPress={() => setVisibleCount(count => count + 20)} />}
+    </View>
+    {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
+    {pending && <SaveStatus />}
   </>;
 }

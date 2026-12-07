@@ -7,24 +7,14 @@ import { AppButton } from "@/components/app-button";
 import { palette, ui } from "@/constants/design";
 import { Autosave, type SaveState } from "@/lib/autosave";
 import {
-  calculateSavingsReserved,
-  initialSavingsChoice,
-  recordTransaction,
-  markSavingsSaved,
-  savingsTasks,
-  type SavingsTask,
-  type TransactionKind,
-  updateTrackingBalance,
-  type TrackingPreference,
-  type TrackingState,
-  savingsError,
-  savingsSetting,
-  type SavingsMode,
+  initialSavingsTracker, addSavingsContribution, savingsAmountError,
+  type SavingsTracker, recordTransaction, type TransactionKind,
+  updateTrackingBalance, type TrackingPreference, type TrackingState,
   type PlanInput,
   type StoredPlan,
 } from "@/lib/plan";
 import { useBillReminders } from "@/lib/bill-reminders";
-import { useSavingsReminders } from "@/lib/savings-reminders";
+import { useRetireSavingsReminders } from "@/lib/savings-reminders";
 import { requestPlan } from "@/lib/plan-api";
 import type { Bill } from "@/types/bill";
 import {
@@ -49,16 +39,15 @@ type PlanContextValue = {
   supportsActivityEditing: boolean;
   previewActivity: (id: string, edit: ActivityEdit | null) => TrackingState;
   changeActivity: (id: string, edit: ActivityEdit | null) => void;
-  supportsSavingsTasks: boolean;
-  savingsTasks: SavingsTask[];
-  markSavingsSaved: (id: string) => void;
-  reminder: ReturnType<typeof useSavingsReminders>;
+  supportsSavingsTracker: boolean;
+  savingsTracker: SavingsTracker;
+  updateSavings: (goal: string, current: string) => void;
+  contributeSavings: (amount: number) => void;
   billReminder: ReturnType<typeof useBillReminders>;
-  savingsMethodMessage: string;
-  dismissSavingsMethodMessage: () => void;
+  savingsMessage: string;
+  dismissSavingsMessage: () => void;
   supportsIncome: boolean;
   supportsRecurringBills: boolean;
-  supportsIncomeSavings: boolean;
   balance: string;
   trackingPreference: TrackingPreference | null;
   setTrackingPreference: Dispatch<SetStateAction<TrackingPreference | null>>;
@@ -66,14 +55,6 @@ type PlanContextValue = {
   purchases: TrackingState["purchases"];
   updateBalance: (value: number) => void;
   addTransaction: (kind: TransactionKind, amount: number, note?: string) => void;
-  savingsMode: SavingsMode;
-  changeSavingsMode: (mode: SavingsMode) => void;
-  savingsValue: string;
-  incomeReserveValue: string;
-  setIncomeReserveValue: (value: string) => void;
-  setSavingsValue: Dispatch<SetStateAction<string>>;
-  savingsReserved: number;
-  validationError: string;
   billItems: Bill[];
   setBillItems: Dispatch<SetStateAction<Bill[]>>;
 };
@@ -150,56 +131,32 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
       note: note.trim(),
       createdAt: new Date().toISOString(),
     };
-    setIncomeReserveDraft(null);
-    setTracking((current) => recordTransaction(current, transaction,
-      savingsMode === "income" ? Number(savingsValue) : null,
-      savingsMode === "incomeAmount" ? Number(savingsValue) : null));
+    setTracking((current) => recordTransaction(current, transaction));
   }
-  const initialSavings = initialSavingsChoice(initialPlan);
-  const [savingsMode, setSavingsMode] = useState<SavingsMode>(initialSavings.mode);
-  const [savingsValue, setSavingsValue] = useState(initialSavings.value);
-  const [incomeReserveDraft, setIncomeReserveDraft] = useState<string | null>(null);
-  const incomeReserveValue = incomeReserveDraft ?? String(tracking.incomeSavingsReserved ?? 0);
-  function setIncomeReserveValue(value: string) {
-    setIncomeReserveDraft(value);
-    if (value.trim() && Number.isFinite(Math.round(Number(value) * 100)) && Number(value) >= 0) {
-      setTracking((current) => ({ ...current, incomeSavingsReserved: Math.round(Number(value) * 100) / 100 }));
-    }
-  }
+  const [savingsTracker, setSavingsTracker] = useState(() => initialSavingsTracker(initialPlan));
   const [billItems, setBillItems] = useState(initialPlan.billItems);
   const [reminderBills, setReminderBills] = useState(initialPlan.billItems);
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [savingsMethodMessage, setSavingsMethodMessage] = useState("");
-  const pendingTransfer = useRef<string | null>(null);
+  const [savingsMessage, setSavingsMessage] = useState("");
+  const pendingContribution = useRef<string | null>(null);
   const pendingAction = useRef(false);
-  const pendingMethod = useRef<SavingsMode | null>(null);
   const queue = useRef<Autosave<PlanInput> | null>(null);
-  const validationError = savingsError(savingsMode, savingsValue) || (savingsMode === "income" &&
-    (!incomeReserveValue.trim() || !Number.isFinite(Math.round(Number(incomeReserveValue) * 100)) || Number(incomeReserveValue) < 0)
-    ? "Enter a valid reserved amount." : "");
   const validBalance = !!balance.trim() && Number.isFinite(Number(balance));
-  const setting = savingsSetting(savingsMode, savingsValue);
-  const { savingsAmount, savingsPercentage } = setting;
-  const savingsIncomeAmount = setting.savingsIncomeAmount ?? null;
-  const savingsIncomePercentage = setting.savingsIncomePercentage ?? null;
-  const savingsReserved = (savingsMode === "income" || savingsMode === "incomeAmount") ? tracking.incomeSavingsReserved ?? 0 : calculateSavingsReserved(
-    Number(balance),
-    savingsAmount,
-    savingsPercentage,
-    savingsIncomePercentage,
-    tracking.incomeSavingsReserved ?? 0,
-  );
-  const initialInput: PlanInput = {
-    payPeriod: initialPlan.payPeriod ?? null,
-    activityRevision: initialPlan.activityRevision ?? 0,
-    balance: initialPlan.balance,
-    trackingPreference: initialPlan.trackingPreference,
-    balanceUpdatedAt: initialPlan.balanceUpdatedAt,
-    purchases: initialPlan.purchases,
+  const legacySavings = {
     savingsAmount: initialPlan.savingsAmount,
     savingsPercentage: initialPlan.savingsPercentage,
     savingsIncomeAmount: initialPlan.savingsIncomeAmount ?? null,
     savingsIncomePercentage: initialPlan.savingsIncomePercentage ?? null,
+  };
+  const initialInput: PlanInput = {
+    activityRevision: initialPlan.activityRevision ?? 0,
+    balance: initialPlan.balance,
+    trackingPreference: initialPlan.trackingPreference,
+    payPeriod: initialPlan.payPeriod ?? null,
+    balanceUpdatedAt: initialPlan.balanceUpdatedAt,
+    purchases: initialPlan.purchases,
+    ...legacySavings,
+    ...(initialPlan.supportsSavingsTracker ? { savingsTracker: initialSavingsTracker(initialPlan) } : {}),
     incomeSavingsReserved: initialPlan.incomeSavingsReserved ?? 0,
     billItems: initialPlan.billItems,
   };
@@ -209,30 +166,25 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
     const autosave = new Autosave(initialInput, async (plan) => {
       await requestPlan(userId, plan);
       setReminderBills(plan.billItems);
-      const mode = plan.savingsIncomeAmount != null ? "incomeAmount" : plan.savingsIncomePercentage != null ? "income" : plan.savingsPercentage != null ? "percentage" : "amount";
-      if (pendingMethod.current === mode) {
-        pendingMethod.current = null;
-        setSavingsMethodMessage(`Switched to ${mode === "incomeAmount" ? "Fixed per income" : mode === "income" ? "Percentage per income" : mode === "amount" ? "Fixed amount" : "Of balance"}.`);
+      if (pendingContribution.current && plan.savingsTracker?.contributions.some(entry => entry.id === pendingContribution.current)) {
+        pendingContribution.current = null;
+        setSavingsMessage("Savings contribution recorded.");
       }
-      const transfer = plan.purchases.find(e => e.kind === "savings_transfer" && e.id === pendingTransfer.current);
-      if (transfer) { pendingTransfer.current = null; setSavingsMethodMessage("Marked as saved. Balance updated."); }
     }, setSaveState);
     queue.current = autosave;
     return () => { autosave.dispose(); queue.current = null; };
   }, [initialPlan, userId]);
 
   useEffect(() => {
-    queue.current?.update(validBalance && !validationError && Number.isFinite(savingsReserved) ? {
+    queue.current?.update(validBalance ? {
       activityRevision: tracking.activityRevision ?? 0,
       balance: Number(balance),
       trackingPreference,
       payPeriod,
       balanceUpdatedAt: tracking.balanceUpdatedAt,
       purchases: tracking.purchases,
-      savingsAmount,
-      savingsPercentage,
-      savingsIncomeAmount,
-      savingsIncomePercentage,
+      ...legacySavings,
+      ...(initialPlan.supportsSavingsTracker ? { savingsTracker } : {}),
       incomeSavingsReserved: tracking.incomeSavingsReserved ?? 0,
       billItems,
     } : null);
@@ -242,49 +194,39 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
     trackingPreference,
     payPeriod,
     tracking,
-    savingsAmount,
-    savingsPercentage,
-    savingsIncomeAmount,
-    savingsIncomePercentage,
-    savingsReserved,
-    validationError,
+    savingsTracker,
     billItems,
   ]);
 
-  function changeSavingsMode(mode: SavingsMode) {
-    if (mode === savingsMode) return;
-    if ((mode === "income" || mode === "incomeAmount") && !initialPlan.supportsSavingsTasks) return;
-    pendingMethod.current = mode;
-    setSavingsMethodMessage("");
-    const currentBalance = Number(balance);
-    const reserve = Number.isFinite(savingsReserved) ? savingsReserved : 0;
-    setIncomeReserveDraft(null);
-    if (mode === "income" || mode === "incomeAmount") setTracking((current) => ({ ...current, incomeSavingsReserved: reserve }));
-    setSavingsValue(mode === "incomeAmount" ? "0" : mode === "income" ? (savingsMode === "percentage" ? savingsValue : "10") : mode === "percentage"
-      ? String(currentBalance > 0 ? Math.min(100, Math.round(reserve / currentBalance * 10000) / 100) : 0)
-      : String(reserve));
-    setSavingsMode(mode);
-  }
-
-  const tasks = savingsTasks({ ...tracking, incomeSavingsReserved: savingsReserved });
   const billReminder = useBillReminders(userId, reminderBills, today);
-  const reminder = useSavingsReminders(userId, tasks.filter(t => !t.savedAt).length, saveState === "saved");
+  // Cancel reminders for the retired allocation tasks, including previously scheduled alerts.
+  useRetireSavingsReminders(userId);
   useEffect(() => { if (saveState === "saved") pendingAction.current = false; }, [saveState]);
-  function completeSavings(id: string) {
-    if (pendingAction.current || saveState !== "saved" || validationError || !initialPlan.supportsSavingsTasks) return;
-    const current = { ...tracking, incomeSavingsReserved: savingsReserved };
-    const next = markSavingsSaved(current, id, new Date().toISOString());
-    if (next === current) return;
+
+  function requireSavingsReady() {
+    if (!initialPlan.supportsSavingsTracker) throw new Error("Savings tracking is unavailable right now. Please try again later.");
+    if (pendingAction.current || saveState !== "saved") throw new Error("Wait for your plan to finish saving.");
+  }
+  function updateSavings(goal: string, current: string) {
+    requireSavingsReady();
+    const error = savingsAmountError(goal, true) || savingsAmountError(current);
+    if (error) throw new Error(error);
+    setSavingsTracker(value => ({ ...value,
+      goal: goal.trim() ? Math.round(Number(goal) * 100) / 100 : null,
+      current: Math.round(Number(current) * 100) / 100,
+    }));
+  }
+  function contributeSavings(amount: number) {
+    requireSavingsReady();
+    const contribution = { id: `savings-${Date.now()}-${Math.random().toString(36).slice(2)}`, amount, createdAt: new Date().toISOString() };
+    const next = addSavingsContribution(savingsTracker, contribution);
     pendingAction.current = true;
-    pendingTransfer.current = next.purchases[0].id;
-    setIncomeReserveDraft(null);
-    // Older reserve methods transition only with an explicit action, preserving the total.
-    if (savingsMode === "amount" || savingsMode === "percentage") { setSavingsMode("income"); setSavingsValue("10"); }
-    setTracking(next);
+    pendingContribution.current = contribution.id;
+    setSavingsTracker(next);
   }
 
   function reviewPlan(value: number, endDate: string) {
-    if (pendingAction.current || saveState !== "saved" || validationError) throw new Error("Wait for your plan to finish saving.");
+    if (pendingAction.current || saveState !== "saved") throw new Error("Wait for your plan to finish saving.");
     if (!initialPlan.supportsIrregularPeriods || payPeriod?.frequency !== "irregular") throw new Error("Irregular planning is not available yet.");
     const error = planReviewError(String(value), endDate, toDateOnly(new Date()));
     if (error) throw new Error(error);
@@ -298,16 +240,15 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
     return reviseActivity(tracking, id, edit);
   }
   function changeActivity(id: string, edit: ActivityEdit | null) {
-    if (pendingAction.current || saveState !== "saved" || validationError) throw new Error("Wait for your plan to finish saving.");
+    if (pendingAction.current || saveState !== "saved") throw new Error("Wait for your plan to finish saving.");
     if (!initialPlan.supportsActivityEditing) throw new Error("Activity editing is not available yet.");
     const next = previewActivity(id, edit);
     pendingAction.current = true;
-    setIncomeReserveDraft(null);
     setTracking(next);
   }
 
   function importActivity(entries: TrackingState["purchases"]) {
-    if (pendingAction.current || saveState !== "saved" || validationError) throw new Error("Wait for your plan to finish saving.");
+    if (pendingAction.current || saveState !== "saved") throw new Error("Wait for your plan to finish saving.");
     if (!initialPlan.supportsCsvImport) throw new Error("CSV importing is not available on this server yet.");
     const next = importHistory(tracking, entries);
     if (next === tracking) throw new Error("These transactions have already been imported.");
@@ -324,15 +265,14 @@ function EditablePlan({ initialPlan, userId, children }: PropsWithChildren<{
       periodEnd: payPeriod ? periodEnd(payPeriod, today) : null,
       supportsCsvImport: initialPlan.supportsCsvImport === true, importActivity,
       supportsActivityEditing: initialPlan.supportsActivityEditing === true, previewActivity, changeActivity,
-      supportsSavingsTasks: initialPlan.supportsSavingsTasks === true, savingsTasks: tasks, markSavingsSaved: completeSavings, reminder, billReminder,
-      savingsMethodMessage, dismissSavingsMethodMessage: () => setSavingsMethodMessage(""),
+      supportsSavingsTracker: initialPlan.supportsSavingsTracker === true, savingsTracker, updateSavings, contributeSavings, billReminder,
+      savingsMessage, dismissSavingsMessage: () => setSavingsMessage(""),
       saveState, balance, trackingPreference, setTrackingPreference,
       supportsIncome: initialPlan.supportsIncome,
       supportsRecurringBills: initialPlan.supportsRecurringBills,
-      supportsIncomeSavings: initialPlan.supportsIncomeSavings,
       balanceUpdatedAt: tracking.balanceUpdatedAt, purchases: tracking.purchases,
-      updateBalance, addTransaction, savingsMode, changeSavingsMode, savingsValue, setSavingsValue,
-      savingsReserved, validationError, incomeReserveValue, setIncomeReserveValue, billItems, setBillItems,
+      updateBalance, addTransaction,
+      billItems, setBillItems,
     }}>
       {children}
     </PlanContext.Provider>

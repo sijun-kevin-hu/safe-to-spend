@@ -12,9 +12,9 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard, StyleSheet, Text, TextInput, View } from "react-native";
 
 export function PurchaseHome() {
-  const { savingsMethodMessage, dismissSavingsMethodMessage } = usePlan();
+  const { savingsMessage, dismissSavingsMessage } = usePlan();
   return <><Screen><ActivityContent /></Screen>
-    {!!savingsMethodMessage && <Snackbar message={savingsMethodMessage} onDismiss={dismissSavingsMethodMessage} />}</>;
+    {!!savingsMessage && <Snackbar message={savingsMessage} onDismiss={dismissSavingsMessage} />}</>;
 }
 
 export function ActivityContent({ compact = false, onSaved }: {
@@ -22,7 +22,7 @@ export function ActivityContent({ compact = false, onSaved }: {
   onSaved?: (message: string) => void;
 } = {}) {
   const { balanceUpdatedAt, updateBalance, purchases, addTransaction,
-    savingsMode, savingsValue, validationError, saveState, supportsIncome } = usePlan();
+    saveState, supportsIncome } = usePlan();
   const [kind, setKind] = useState<TransactionKind>("purchase");
   const isIncome = kind === "income";
   const entryName = isIncome ? "Income" : "Purchase";
@@ -151,14 +151,6 @@ export function ActivityContent({ compact = false, onSaved }: {
           onSubmitEditing={submit} />
       </View>
       {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
-      {isIncome && savingsMode === "percentage" && <Text style={styles.caption}>
-        Your percentage savings reserve also updates with your balance.
-      </Text>}
-      {isIncome && (savingsMode === "income" || savingsMode === "incomeAmount") && <Text style={styles.caption}>
-        {Number.isFinite(Number(amount)) && Number(amount) >= 0.01 && !validationError
-          ? `${formatCurrency(savingsMode === "incomeAmount" ? Math.min(Number(amount), Number(savingsValue)) : Math.round(Number(amount) * Number(savingsValue)) / 100)} set aside for savings.`
-          : savingsMode === "incomeAmount" ? `Up to ${formatCurrency(Number(savingsValue))} will be set aside.` : `${savingsValue}% will be set aside.`}
-      </Text>}
       <AppButton title={isIncome ? "Add income" : "Add purchase"}
         disabled={!!pendingConfirmation || saveState !== "saved" || (isIncome && !supportsIncome)} onPress={submit} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={ui.body}>{notice}</Text>}

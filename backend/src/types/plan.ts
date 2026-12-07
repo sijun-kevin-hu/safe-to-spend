@@ -1,6 +1,7 @@
 import type { Bill } from "./bill";
 
 export interface Plan {
+  savingsTracker?: { goal: number | null; current: number; contributions: { id: string; amount: number; createdAt: string }[] } | undefined;
   payPeriod: { frequency: "weekly" | "biweekly" | "semimonthly" | "monthly" | "bimonthly" | "irregular"; nextPayday: string } | null;
   activityRevision?: number | undefined;
   balance: number;

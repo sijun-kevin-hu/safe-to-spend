@@ -41,13 +41,14 @@ type OnboardingStep = "tracking" | "period" | "payday" | "setup";
 export function TrackingOnboarding({ children }: PropsWithChildren) {
   const { trackingPreference, setTrackingPreference, payPeriod, setPayPeriod, supportsPayPeriod, supportsIrregularPeriods,
     balance, balanceUpdatedAt, purchases, billItems, updateBalance, setBillItems,
-    savingsMode, savingsValue, supportsRecurringBills, supportsSavingsTasks, changeSavingsMode, setSavingsValue, saveState } = usePlan();
+    savingsTracker, supportsRecurringBills, supportsSavingsTracker, updateSavings, saveState } = usePlan();
   const [needsGuide] = useState(() => !trackingPreference);
   const [replayingSetup] = useState(() => !!balanceUpdatedAt || Number(balance) !== 0 || purchases.length > 0 || billItems.length > 0);
   const [setupDraft, setSetupDraft] = useState<SetupDraft>(() => ({
     balance: balanceUpdatedAt || Number(balance) !== 0 ? balance : "",
     bill: null,
-    savingsPercentage: savingsMode === "income" ? savingsValue : "10",
+    savingsGoal: savingsTracker.goal === null ? "" : String(savingsTracker.goal),
+    savingsCurrent: String(savingsTracker.current),
   }));
   const [periodError, setPeriodError] = useState("");
   const [finishing, setFinishing] = useState(false);
@@ -88,9 +89,8 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
       if (!balanceUpdatedAt || Number(draft.balance) !== Number(balance)) updateBalance(Number(draft.balance));
       const bill = draft.bill;
       if (bill) setBillItems(current => [...current, bill]);
-      if (supportsSavingsTasks && !draft.keepSavings) {
-        changeSavingsMode("income");
-        setSavingsValue(draft.savingsPercentage);
+      if (supportsSavingsTracker && !draft.keepSavings) {
+        updateSavings(draft.savingsGoal, draft.savingsCurrent);
       }
     }
   }
@@ -110,7 +110,7 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
   if (complete) return children;
   if (step === "setup") return <GuidedSetup draft={setupDraft} onChange={setSetupDraft}
     onBack={() => setStep(supportsPayPeriod && !payPeriod ? "payday" : "tracking")}
-    onFinish={finish} supportsRecurringBills={supportsRecurringBills} supportsSavingsTasks={supportsSavingsTasks}
+    onFinish={finish} supportsRecurringBills={supportsRecurringBills} supportsSavingsTracker={supportsSavingsTracker}
     ready={saveState === "saved"} existingBillCount={billItems.length} keepExistingSavings={replayingSetup} />;
   return <Screen>
     <Text style={ui.label}>Your preferences · {steps.indexOf(step) + 1} of {steps.length}</Text>

@@ -7,7 +7,7 @@ function loadApi(path) {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText;
   const output = {};
-  new Function('exports', 'require', source)(output, (name) => name === './pay-period' ? loadApi('src/lib/pay-period.ts') : name === './bills' ? loadApi('src/lib/bills.ts') : ({
+  new Function('exports', 'require', source)(output, (name) => name === './plan' ? loadApi('src/lib/plan.ts') : name === './pay-period' ? loadApi('src/lib/pay-period.ts') : name === './bills' ? loadApi('src/lib/bills.ts') : ({
     supabase: { auth: { getSession: async () => ({ data: {
       session: { user: { id: 'preview' }, access_token: 'mock' },
     } }) } },
@@ -220,4 +220,26 @@ test('irregular periods require an explicit API capability and exact saved end d
     response={...response,supportsIrregularPeriods:true,payPeriod:{frequency:'irregular',nextPayday:'2027-06-02'}};
     await assert.rejects(requestPlan('preview',plan));
   } finally { global.fetch=originalFetch; }
+});
+
+test('savings save confirmation preserves goals and contributions, rejecting discarded or altered data',async()=>{
+ const originalFetch=global.fetch;
+ const savingsTracker={goal:500,current:100,contributions:[{id:'manual',amount:25,createdAt:input.balanceUpdatedAt}]};
+ const sent={...input,savingsTracker};
+ let response={...sent,savingsReserved:0,supportsSavingsTracker:true,
+  savingsTracker:{contributions:[{createdAt:input.balanceUpdatedAt,amount:25,id:'manual'}],current:100,goal:500}};
+ global.fetch=async()=>({ok:true,json:async()=>response});
+ try {
+  assert.deepEqual((await requestPlan('preview',sent)).savingsTracker,savingsTracker);
+  assert.deepEqual((await requestPlan('preview')).savingsTracker,savingsTracker);
+  for(const patch of [
+   {savingsTracker:undefined},{supportsSavingsTracker:false},
+   {savingsTracker:{...savingsTracker,current:99}},
+   {savingsTracker:{...savingsTracker,goal:1000}},
+   {savingsTracker:{...savingsTracker,contributions:[]}},
+   {savingsTracker:{...savingsTracker,contributions:[{...savingsTracker.contributions[0],amount:20}]}},
+  ]) { const previous=response;response={...response,...patch};await assert.rejects(requestPlan('preview',sent));response=previous; }
+  response={...response,savingsTracker:{...savingsTracker,current:-1}};
+  await assert.rejects(requestPlan('preview'),/invalid savings data/);
+ } finally {global.fetch=originalFetch;}
 });

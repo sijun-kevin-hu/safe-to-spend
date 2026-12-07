@@ -26,7 +26,7 @@ function ColumnChoice({ label, value, headers, onChange }: { label:string; value
 }
 
 export function CsvImport({onClose,onSaved}:{onClose:()=>void;onSaved:(message:string)=>void}) {
-  const {purchases,balance,saveState,validationError,supportsCsvImport,importActivity} = usePlan();
+  const {purchases,balance,saveState,supportsCsvImport,importActivity} = usePlan();
   const insets=useSafeAreaInsets();
   const [table,setTable]=useState<CsvTable|null>(null);
   const [name,setName]=useState("");
@@ -71,7 +71,7 @@ export function CsvImport({onClose,onSaved}:{onClose:()=>void;onSaved:(message:s
     finally{setReading(false);}
   }
   function submit(){
-    if(submitted.current || !result || result.errors.length || !result.entries.length || saveState!=="saved" || !supportsCsvImport || !!validationError || reading)return;
+    if(submitted.current || !result || result.errors.length || !result.entries.length || saveState!=="saved" || !supportsCsvImport || reading)return;
     try{importActivity(result.entries);submitted.current=true;setPending(result.entries.length);}
     catch(failure){setError(failure instanceof Error?failure.message:"Unable to import activity.");}
   }
@@ -149,10 +149,9 @@ export function CsvImport({onClose,onSaved}:{onClose:()=>void;onSaved:(message:s
               {result.entries.length>visible && <AppButton title={`Show more (${result.entries.length-visible} remaining)`} variant="text" onPress={()=>setVisible(visible+20)}/>}
               {result.entries.length>0 && <Text style={styles.caption}>Already logged any of these yourself? Remove those rows from your CSV first to avoid counting them twice.</Text>}
               {!supportsCsvImport && <Text style={ui.error}>Importing is temporarily unavailable. Try again later.</Text>}
-              {!!validationError && <Text style={ui.error}>{validationError}</Text>}
               {saveState!=="saved" && <SaveStatus/>}
               <AppButton title={result.entries.length?`Add ${result.entries.length} ${result.entries.length===1?"transaction":"transactions"}`:"Nothing new to add"}
-                disabled={reading || !result.entries.length || !!result.errors.length || !supportsCsvImport || saveState!=="saved" || !!validationError} onPress={submit}/>
+                disabled={reading || !result.entries.length || !!result.errors.length || !supportsCsvImport || saveState!=="saved"} onPress={submit}/>
             </>}
           </>}
           {busy && <><SaveStatus/><Text accessibilityLiveRegion="polite" style={ui.body}>{saveState==="error"?"Import not saved yet. Keep the app open; we’ll retry automatically.":"Saving imported activity…"}</Text></>}

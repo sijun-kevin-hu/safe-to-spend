@@ -14,43 +14,12 @@ function loadSource(path) {
   return output;
 }
 const { Autosave } = loadSource('src/lib/autosave.ts');
-const {
-  calculateSavingsReserved,
-  savingsError,
-  savingsSetting,
-} = loadSource('src/lib/plan.ts');
-
 function deferred() {
   let resolve;
   let reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
-
-test('percentage savings follow balance, round cents, and never reserve negative money', () => {
-  assert.equal(calculateSavingsReserved(1234.56, null, 12.5), 154.32);
-  assert.equal(calculateSavingsReserved(-200, null, 10), 0);
-  assert.equal(calculateSavingsReserved(1000, 75, null), 75);
-  assert.equal(calculateSavingsReserved(1000, null, null), 0);
-  assert.equal(savingsError('percentage', '100'), '');
-  for (const value of ['', '-1', '101', 'abc']) assert.ok(savingsError('percentage', value));
-  assert.equal(savingsError('amount', ''), '');
-});
-
-test('savings choices produce nullable, mutually exclusive inputs', () => {
-  assert.deepEqual(savingsSetting('amount', '75'), {
-    savingsAmount: 75,
-    savingsPercentage: null,
-  });
-  assert.deepEqual(savingsSetting('percentage', '10'), {
-    savingsAmount: null,
-    savingsPercentage: 10,
-  });
-  assert.deepEqual(savingsSetting('amount', ''), {
-    savingsAmount: null,
-    savingsPercentage: null,
-  });
-});
 
 test('loading does not save; rapid edits coalesce into the latest value', async () => {
   const writes = [];
@@ -154,8 +123,6 @@ test('income and purchases share history without reapplying entries after balanc
   assert.equal(refreshed.purchases[0].amount, -5.75);
   const reloaded = JSON.parse(JSON.stringify(refreshed));
   assert.equal(recordTransaction(reloaded, income).balance, 220);
-  assert.equal(calculateSavingsReserved(received.balance, 50, null), 50);
-  assert.equal(calculateSavingsReserved(received.balance, null, 10), 23.03);
   for (const amount of [0, -1, NaN, Infinity, 1e13]) {
     assert.throws(() => recordTransaction(initial, { ...income, amount }));
   }
@@ -205,22 +172,6 @@ test('zero and negative balances work, while invalid purchases are rejected', ()
     assert.throws(() => recordPurchase(state, { id: 'one', amount, createdAt: 'now' }));
   }
   assert.equal(recordPurchase(state, { id: 'one', amount: 2, createdAt: 'now' }).balance, -1);
-});
-
-test('fixed reserve stays unchanged after purchases, balance updates, and reloads', () => {
-  const setting = savingsSetting('amount', '150');
-  const reserve = balance => calculateSavingsReserved(balance, setting.savingsAmount, setting.savingsPercentage);
-  const initial = { balance: 1000, balanceUpdatedAt: null, purchases: [] };
-  const purchased = recordPurchase(initial, { id: 'reserve-test', amount: 50, createdAt: '2026-10-25T12:00:00Z' });
-  assert.equal(reserve(purchased.balance), 150);
-  assert.equal(purchased.balance - reserve(purchased.balance), 800);
-  const refreshed = updateTrackingBalance(purchased, 2000, '2026-10-26T12:00:00Z');
-  assert.equal(reserve(refreshed.balance), 150);
-  assert.equal(reserve(0), 150);
-  const reloaded = JSON.parse(JSON.stringify(setting));
-  assert.equal(calculateSavingsReserved(2000, reloaded.savingsAmount, reloaded.savingsPercentage), 150);
-  const cleared = savingsSetting('amount', '');
-  assert.equal(calculateSavingsReserved(2000, cleared.savingsAmount, cleared.savingsPercentage), 0);
 });
 
 test('balance check-ins record starting, unchanged, zero, and negative balances exactly once', () => {

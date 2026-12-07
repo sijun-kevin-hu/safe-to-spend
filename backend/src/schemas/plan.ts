@@ -1,7 +1,19 @@
 import z = require("zod");
 import { billSchema } from "./bill";
 
+export const savingsTrackerSchema = z.object({
+  goal: z.number().min(0).max(1e12).nullable(),
+  current: z.number().min(0).max(1e12),
+  contributions: z.array(z.object({
+    id: z.string().min(1).max(100),
+    amount: z.number().min(0.01).max(1e12),
+    createdAt: z.iso.datetime(),
+  })).refine(entries => new Set(entries.map(entry => entry.id)).size === entries.length,
+    { message: "Savings contribution IDs must be unique." }),
+});
+
 const planInputSchema = z.object({
+  savingsTracker: savingsTrackerSchema.optional(),
   payPeriod: z.object({
     frequency: z.enum(["weekly", "biweekly", "semimonthly", "monthly", "bimonthly", "irregular"]),
     nextPayday: z.iso.date().refine(date => date >= "1000-01-01"),
@@ -59,20 +71,11 @@ export const planSchema = z.preprocess((value) => {
   return value;
 }, planInputSchema).refine(
   ({ savingsAmount, savingsPercentage, savingsIncomePercentage, savingsIncomeAmount }) =>
-    [savingsAmount, savingsPercentage, savingsIncomePercentage, savingsIncomeAmount].filter((value) => value !== null).length <= 1,
-  { message: "Choose one savings method." },
+    [savingsAmount, savingsPercentage, savingsIncomePercentage, savingsIncomeAmount].filter(value => value !== null).length <= 1,
+  { message: "Invalid legacy savings data." },
 ).refine((plan) => plan.purchases.every(e => {
   if (e.kind === "income" && e.savingsSavedAt) return plan.purchases.some(t => t.kind === "savings_transfer" && t.savingsSourceId === e.id && t.amount === e.savingsAllocated && t.createdAt === e.savingsSavedAt);
   if (e.kind === "savings_transfer" && e.savingsSourceId !== "carryover") return plan.purchases.some(i => i.kind === "income" && i.id === e.savingsSourceId && i.savingsSavedAt === e.createdAt && i.savingsAllocated === e.amount);
   return true;
 }) && new Set(plan.purchases.filter(e => e.kind === "savings_transfer" && e.savingsSourceId !== "carryover").map(e => e.savingsSourceId)).size === plan.purchases.filter(e => e.kind === "savings_transfer" && e.savingsSourceId !== "carryover").length,
-{ message: "Savings transfers must match completed income allocations." }).transform((plan) => {
-  const reserved = (plan.savingsIncomePercentage !== null || plan.savingsIncomeAmount !== null) ? plan.incomeSavingsReserved : plan.savingsPercentage === null
-    ? plan.savingsAmount ?? 0
-    : Math.max(0, plan.balance) * plan.savingsPercentage / 100;
-
-  return {
-    ...plan,
-    savingsReserved: Math.round((reserved + Number.EPSILON) * 100) / 100,
-  };
-});
+{ message: "Savings transfers must match completed income allocations." }).transform(plan => ({ ...plan, savingsReserved: 0 }));

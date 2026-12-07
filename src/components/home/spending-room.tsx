@@ -11,19 +11,18 @@ export function SpendingRoom() {
   const [expanded, setExpanded] = useState(false);
   const [focused, setFocused] = useState(false);
   const detailsId = `spending-calculation-${useId()}`;
-  const { balance, balanceUpdatedAt, billItems, savingsReserved, validationError } = usePlan();
+  const { balance, balanceUpdatedAt, billItems } = usePlan();
   const { billsReserved: billsTotal, periodEnd: endDate, payPeriod, reviewDue } = usePlan();
-  const available = balanceUpdatedAt && !validationError && !reviewDue
-    ? Number(balance) - billsTotal - savingsReserved : null;
+  const available = balanceUpdatedAt && !reviewDue
+    ? Number(balance) - billsTotal : null;
   const overBudget = available !== null && available < 0;
   let message = "Update your current balance to get started.";
-  if (validationError) message = "Check your savings setting in Plan to see your spending room.";
-  else if (reviewDue) message = "Confirm your balance and choose a new end date.";
+  if (reviewDue) message = "Confirm your balance and choose a new end date.";
   else if (available !== null) message = overBudget
-    ? "Your listed bills and savings exceed your current balance."
-    : billItems.length > 0 && savingsReserved > 0
-      ? "After your listed bills and savings are set aside."
-      : "Based on what you entered. Add bills and savings in Plan for a fuller picture.";
+    ? "Your listed bills exceed your current balance."
+    : billItems.length > 0
+      ? "After your upcoming bills."
+      : "Based on what you entered. Add upcoming bills in Plan for a fuller picture.";
 
   return <><View style={[styles.card, overBudget && styles.warning]} accessibilityLiveRegion="polite">
     <Text accessibilityRole="header" style={styles.label}>Safe to spend</Text>
@@ -51,10 +50,7 @@ export function SpendingRoom() {
           <Text style={ui.body}>Upcoming bills</Text>
           <Text selectable style={ui.money}>− {formatCurrency(billsTotal)}</Text>
         </View>
-        <View style={styles.row}>
-          <Text style={ui.body}>Savings reserve</Text>
-          <Text selectable style={ui.money}>− {formatCurrency(savingsReserved)}</Text>
-        </View>
+        <Text style={styles.caption}>Savings goals and contributions are tracked separately.</Text>
         <View style={[styles.row, styles.result]}>
           <Text style={styles.resultLabel}>Safe to spend</Text>
           <Text selectable style={[ui.money, overBudget && styles.negative]}>{formatCurrency(available)}</Text>

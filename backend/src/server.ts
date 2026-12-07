@@ -3,6 +3,7 @@ import { allowCrossOrigin } from "./middleware/cors";
 import { planSchema } from "./schemas/plan";
 import { profileSchema, type Profile } from "./schemas/profile";
 import type { Plan } from "./types/plan";
+import { readSavingsTracker } from "./lib/savings-tracker";
 import { readIncomeSavings } from "./lib/income-savings";
 
 import express = require("express");
@@ -12,7 +13,7 @@ app.use(allowCrossOrigin);
 app.use(express.json({ limit: "1mb" }));
 const port = Number(process.env.PORT) || 3000;
 
-type PlanResponse = (Plan & { supportsIncome: true; supportsRecurringBills: true; supportsIncomeSavings: boolean; supportsSavingsTasks: boolean; supportsActivityEditing: boolean; supportsCsvImport: boolean; supportsPayPeriod: true, supportsIrregularPeriods: true }) | { error: string };
+type PlanResponse = (Plan & { supportsSavingsTracker: boolean; supportsIncome: true; supportsRecurringBills: true; supportsIncomeSavings: boolean; supportsSavingsTasks: boolean; supportsActivityEditing: boolean; supportsCsvImport: boolean; supportsPayPeriod: true, supportsIrregularPeriods: true }) | { error: string };
 type AuthResponse = { id: string; email: string | null } | { error: string };
 type ProfileResponse = Profile | null | { error: string };
 
@@ -92,7 +93,7 @@ app.put<{}, ProfileResponse, unknown>("/profile", requireAuth, async (req, res) 
 app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
   const user = res.locals.user;
   const userSupabase = res.locals.supabase;
-  const [planResult, profileResult, incomeSavings] = await Promise.all([
+  const [planResult, profileResult, incomeSavings, savingsTracker] = await Promise.all([
     userSupabase
       .from("plans")
       .select("pay_period, balance, savings_goal, savings_amount, savings_percentage, bill_items, balance_updated_at, purchases, activity_revision")
@@ -104,13 +105,15 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
       .eq("id", user.id)
       .maybeSingle(),
     readIncomeSavings(userSupabase, user.id),
+    readSavingsTracker(userSupabase, user.id),
   ]);
 
-  if (planResult.error || profileResult.error || incomeSavings.error) {
+  if (planResult.error || profileResult.error || incomeSavings.error || savingsTracker.error) {
     console.error("Unable to load plan from Supabase:", {
       planError: planResult.error,
       profileError: profileResult.error,
       incomeSavingsError: incomeSavings.error,
+      savingsTrackerError: savingsTracker.error,
     });
     res.status(500).json({ error: "Unable to load plan." });
     return;
@@ -129,8 +132,10 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
       balance: 0,
       supportsIncome: true,
       supportsRecurringBills: true,
-      supportsIncomeSavings: incomeSavings.supported,
-      supportsSavingsTasks: incomeSavings.supported,
+      supportsIncomeSavings: false,
+      supportsSavingsTasks: false,
+      supportsSavingsTracker: savingsTracker.supported,
+      savingsTracker: { goal: null, current: 0, contributions: [] },
       trackingPreference,
       balanceUpdatedAt: null,
       purchases: [],
@@ -150,6 +155,10 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
     ? Number(data.savings_goal) || null
     : Number(data.savings_amount);
   const result = planSchema.safeParse({
+    savingsTracker: savingsTracker.tracker ?? { goal: null,
+      current: Math.round(data.purchases.filter((entry: Plan["purchases"][number]) => entry.kind === "savings_transfer")
+        .reduce((sum: number, entry: Plan["purchases"][number]) => sum + entry.amount, 0) * 100) / 100,
+      contributions: [] },
     payPeriod: data.pay_period,
     activityRevision: Number(data.activity_revision),
     balance: Number(data.balance),
@@ -170,7 +179,7 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
     return;
   }
 
-  res.json({ ...result.data, supportsIncome: true, supportsRecurringBills: true, supportsIncomeSavings: incomeSavings.supported, supportsSavingsTasks: incomeSavings.supported, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
+  res.json({ ...result.data, supportsIncome: true, supportsRecurringBills: true, supportsSavingsTracker: savingsTracker.supported, supportsIncomeSavings: false, supportsSavingsTasks: false, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
 });
 
 app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
@@ -190,7 +199,16 @@ app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
 
   const user = res.locals.user;
   const userSupabase = res.locals.supabase;
-  const incomeSavings = await readIncomeSavings(userSupabase, user.id);
+  const [incomeSavings, savingsTracker] = await Promise.all([
+    readIncomeSavings(userSupabase, user.id), readSavingsTracker(userSupabase, user.id),
+  ]);
+  if (savingsTracker.error) { res.status(500).json({ error: "Unable to verify savings." }); return; }
+  if (savingsTracker.supported && !result.data.savingsTracker) {
+    res.status(409).json({ error: "Update the app to use independent savings tracking." }); return;
+  }
+  if (!savingsTracker.supported && result.data.savingsTracker) {
+    res.status(503).json({ error: "Savings tracking is not available yet." }); return;
+  }
   if (incomeSavings.error) {
     res.status(500).json({ error: "Unable to verify savings settings." }); return;
   }
@@ -226,8 +244,8 @@ app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
       ...(req.body && typeof req.body === "object" && "payPeriod" in req.body ? { pay_period: result.data.payPeriod } : {}),
       ...(result.data.activityRevision !== undefined ? { activity_revision: result.data.activityRevision } : {}),
       balance: result.data.balance,
-      // Keep the legacy derived column populated during the API rollout.
-      savings_goal: result.data.savingsReserved,
+      // Preserve legacy savings_goal and allocation fields; they are no longer calculated.
+      ...(savingsTracker.supported ? { savings_tracker: result.data.savingsTracker } : {}),
       savings_amount: result.data.savingsAmount,
       savings_percentage: result.data.savingsPercentage,
       ...(incomeSavings.supported && includesIncomeSavings ? {
@@ -268,7 +286,7 @@ app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
     }
   }
 
-  res.json({ ...savedPlan, supportsIncome: true, supportsRecurringBills: true, supportsIncomeSavings: incomeSavings.supported, supportsSavingsTasks: incomeSavings.supported, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
+  res.json({ ...savedPlan, supportsIncome: true, supportsRecurringBills: true, supportsSavingsTracker: savingsTracker.supported, supportsIncomeSavings: false, supportsSavingsTasks: false, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
 });
 
 app.listen(port, () => {

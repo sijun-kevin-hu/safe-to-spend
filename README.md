@@ -1,6 +1,6 @@
 # Safe to Spend
 
-Safe to Spend is a privacy-first Expo and React Native app that shows how much money remains after protecting upcoming bills and a savings goal. It uses Supabase for authentication and database storage and an Express REST API deployed on Vercel.
+Safe to Spend is a privacy-first Expo and React Native app that shows how much money remains after accounting for upcoming bills, with separate savings goals and progress tracking. It uses Supabase for authentication and database storage and an Express REST API deployed on Vercel.
 
 ## Requirements
 
@@ -50,7 +50,7 @@ If you use nvm, run `nvm use` to select the Node 22.17.1 version in `.nvmrc`.
 
 6. Connect the phone and computer to the same network. Open Expo Go and scan the QR code shown by Expo. If local network discovery does not work, start with `npx expo start --tunnel` instead.
 
-7. Create an account and sign in. If email confirmation is enabled, confirm the email before signing in. Edit the balance on Home, edit bills or savings on Plan, and tap **Save plan** on Plan.
+7. Create an account and sign in. If email confirmation is enabled, confirm the email before signing in. Edit the balance on Home and bills or savings on Plan. Plan changes save automatically; savings details and contributions have explicit save buttons.
 
 ## Google sign-in
 
@@ -101,7 +101,15 @@ Production API: [https://safe-to-spend-chi.vercel.app](https://safe-to-spend-chi
 
 Protected endpoints require a Supabase access token. Plan and profile data are separated by user through Supabase Row Level Security.
 
+## Sprint 5 savings
+
+Savings is an independent goal tracker: goal, current savings, manual contributions, and progress. It does not deduct from the spending budget or tracked balance in either tracking mode. Logging income no longer allocates savings automatically. Existing settings, pending reserve data, and historical transfers remain stored; completed transfers seed the new current savings total without deducting again.
+
+Apply `supabase/migrations/20261207003750_independent_savings_tracker.sql`, then deploy the updated API before releasing the client. This additive migration leaves existing values and RLS unchanged. New APIs return `supportsSavingsTracker: true`; tracker controls are unavailable on older APIs, and old clients receive an update-required response when attempting to save against the new storage contract. These Sprint 5 deployment steps have not yet been run against the hosted environment.
+
 ## Verification
+
+Sprint 5 passes local unit/API checks, TypeScript, backend build, all three platform exports, synthetic browser save/retry/reload flows, and a disposable PostgreSQL preservation check. Live Sprint 5 authenticated persistence and physical-device behavior remain unverified.
 
 The app has been tested on a physical device for account creation/sign-in, saving a plan, restoring the plan after restarting, signing out, and keeping two users' plans separate.
 

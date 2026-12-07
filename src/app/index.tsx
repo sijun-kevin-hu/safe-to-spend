@@ -18,8 +18,8 @@ export default function HomeScreen() {
 }
 
 function BalanceHome() {
-  const { balance, balanceUpdatedAt, updateBalance, savingsReserved,
-    validationError, billItems, purchases, saveState } = usePlan();
+  const { balance, balanceUpdatedAt, updateBalance,
+    purchases, saveState } = usePlan();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -75,14 +75,10 @@ function BalanceHome() {
     </View>
 
     <View style={ui.card}>
-      <Text accessibilityRole="header" style={ui.sectionTitle}>Set aside</Text>
+      <Text accessibilityRole="header" style={ui.sectionTitle}>Upcoming bills</Text>
       <View style={ui.row}>
         <Text style={ui.body}>Upcoming bills</Text>
         <Text style={ui.money}>{formatCurrency(billsTotal)}</Text>
-      </View>
-      <View style={ui.row}>
-        <Text style={ui.body}>Savings reserve</Text>
-        <Text style={ui.money}>{validationError ? "—" : formatCurrency(savingsReserved)}</Text>
       </View>
       <Text style={styles.caption}>Manage these amounts in Plan.</Text>
     </View>

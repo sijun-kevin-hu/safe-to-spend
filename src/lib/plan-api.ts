@@ -1,3 +1,4 @@
+import { isSavingsTracker, sameSavingsTracker } from "./plan";
 import { isPayPeriod } from "./pay-period";
 import type { PlanInput, ActivityEntry, StoredPlan } from "./plan";
 import { isValidBill, sameBill } from "./bills";
@@ -59,8 +60,7 @@ export async function requestPlan(
       (savingsIncomePercentage !== null && (!Number.isFinite(savingsIncomePercentage) || savingsIncomePercentage < 0 || savingsIncomePercentage > 100)) ||
       !Number.isFinite(incomeSavingsReserved) || incomeSavingsReserved < 0 ||
       !Number.isFinite(savingsReserved) ||
-      savingsReserved < 0 ||
-      [savingsAmount, savingsPercentage, savingsIncomePercentage, savingsIncomeAmount].filter((item) => item !== null).length > 1
+      savingsReserved < 0
     ) {
       throw new Error("The server returned an invalid savings setting.");
     }
@@ -77,6 +77,14 @@ export async function requestPlan(
       || incomeSavingsReserved !== (plan.incomeSavingsReserved ?? 0)
     )) {
       throw new Error("The server did not save your savings setting. Please update the API.");
+    }
+    if ((value.supportsSavingsTracker === true && !isSavingsTracker(value.savingsTracker)) ||
+      (value.savingsTracker !== undefined && !isSavingsTracker(value.savingsTracker))) {
+      throw new Error("The server returned invalid savings data.");
+    }
+    if (plan?.savingsTracker && (!value.supportsSavingsTracker || !isSavingsTracker(value.savingsTracker) ||
+      !sameSavingsTracker(plan.savingsTracker, value.savingsTracker))) {
+      throw new Error("The server did not save your savings. Please update the API.");
     }
     const payPeriod = value.payPeriod ?? null;
     if (payPeriod !== null && !isPayPeriod(payPeriod)) throw new Error("Invalid pay period.");
@@ -121,6 +129,8 @@ export async function requestPlan(
       }))
     )) throw new Error("The server did not save your balance or transactions. Please update the API.");
     return {
+      ...(value.savingsTracker !== undefined ? { savingsTracker: value.savingsTracker } : {}),
+      supportsSavingsTracker: value.supportsSavingsTracker === true,
       payPeriod, supportsPayPeriod: value.supportsPayPeriod === true,
       supportsIrregularPeriods: value.supportsIrregularPeriods === true,
       activityRevision,
