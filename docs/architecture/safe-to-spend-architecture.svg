@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2080" height="1740" viewBox="0 0 2080 1740" role="img" aria-labelledby="title desc">
+<title id="title">Safe to Spend: Android and iOS system architecture</title>
+<desc id="desc">Implemented mobile architecture, frontend calculations and CSV flow, authenticated Express API, Supabase Auth and selected PostgreSQL tables. Automatic bank syncing is deferred.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="40" y="73.22" font-family="Arial, sans-serif" font-size="42" font-weight="700" fill="#162D3D">Safe to Spend</text>
+<text x="40" y="108.02" font-family="Arial, sans-serif" font-size="22" font-weight="400" fill="#465E6D">Sprint 5 architecture  |  Android and iOS  |  Implemented flows and selected database fields</text>
+<rect x="40" y="160" width="280" height="780" rx="14" fill="#F6F8FA" stroke="#CAD7DF" stroke-width="2"/>
+<text x="60" y="200.2" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#465E6D">EXTERNAL INPUTS</text>
+<rect x="360" y="160" width="1050" height="780" rx="14" fill="#F0F8F5" stroke="#B7D9CD" stroke-width="2"/>
+<text x="382" y="202.93" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#18715F">ANDROID + iOS APP</text>
+<text x="800" y="203.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#18715F">React Native / Expo / TypeScript</text>
+<rect x="1450" y="160" width="590" height="780" rx="14" fill="#F1F6FC" stroke="#B5CCE4" stroke-width="2"/>
+<text x="1472" y="202.93" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#245E9C">HOSTED SERVICES</text>
+<rect x="60" y="240" width="240" height="210" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="80" y="277.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#465E6D">Bank records</text>
+<text x="80" y="314.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">User reads their</text>
+<text x="80" y="343.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">bank balance or</text>
+<text x="80" y="372.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">exports a CSV file.</text>
+<text x="80" y="401.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D"></text>
+<text x="80" y="430.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">No live connection.</text>
+<rect x="60" y="505" width="240" height="175" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="80" y="542.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#465E6D">Manual information</text>
+<text x="80" y="579.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Balance, purchases,</text>
+<text x="80" y="608.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">income, bills,</text>
+<text x="80" y="637.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">savings and dates.</text>
+<rect x="60" y="740" width="240" height="155" rx="14" fill="#FFFFFF" stroke="#B7C1CB" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="79" y="777.29" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#465E6D">Automatic bank sync</text>
+<text x="79" y="816.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">Deferred / not connected.</text>
+<text x="79" y="844.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">No Plaid integration.</text>
+<rect x="390" y="240" width="300" height="185" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="410" y="277.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">Screens + controls</text>
+<text x="410" y="314.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Guided onboarding</text>
+<text x="410" y="343.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Home / Plan / Activity</text>
+<text x="410" y="372.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Purchase logging OR</text>
+<text x="410" y="401.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">balance check-ins</text>
+<rect x="730" y="240" width="650" height="260" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="750" y="277.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">Calculation + business logic</text>
+<text x="750" y="314.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Safe to Spend = balance - bill reserve - savings reserve</text>
+<text x="750" y="343.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Bills: overdue items + recurring payments in the window</text>
+<text x="750" y="372.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Regular: before payday; irregular: through end date</text>
+<text x="750" y="401.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Savings: fixed amount, % of balance, or from income</text>
+<text x="750" y="430.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Expired irregular plan: confirm balance + new end date</text>
+<text x="750" y="459.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Future income is never assumed.</text>
+<polyline points="300,335 390,335" fill="none" stroke="#647E8D" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="390,335 378.0,329.0 378.0,341.0" fill="#647E8D"/>
+<polyline points="690,335 730,335" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="730,335 718.0,329.0 718.0,341.0" fill="#18715F"/>
+<rect x="390" y="460" width="300" height="190" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="410" y="497.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">Balance + activity</text>
+<text x="410" y="534.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Purchase: subtract</text>
+<text x="410" y="563.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Received income: add</text>
+<text x="410" y="592.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Check-in: replace balance</text>
+<text x="410" y="621.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Edits: replay corrections</text>
+<polyline points="300,585 390,585" fill="none" stroke="#647E8D" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="390,585 378.0,579.0 378.0,591.0" fill="#647E8D"/>
+<polyline points="690,555 710,555 710,455 730,455" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="730,455 718.0,449.0 718.0,461.0" fill="#18715F"/>
+<rect x="730" y="535" width="650" height="115" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="750" y="572.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">Shared plan state + autosave</text>
+<text x="750" y="609.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Save complete snapshots one at a time; retry failures.</text>
+<text x="750" y="638.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Verify returned values; show pending / saved / error.</text>
+<polyline points="1055,500 1055,535" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1055,535 1061.0,523.0 1049.0,523.0" fill="#18715F"/>
+<polyline points="690,600 730,600" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="730,600 718.0,594.0 718.0,606.0" fill="#18715F"/>
+<text x="390" y="698.2" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#18715F">CSV IMPORT: past activity only; current balance and savings reserve stay unchanged</text>
+<rect x="390" y="730" width="234" height="145" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="410" y="767.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">1  Select file</text>
+<text x="410" y="802.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">Bank-exported CSV</text>
+<text x="410" y="831.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">is read on the device.</text>
+<polyline points="624,800 642,800" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="642,800 630.0,794.0 630.0,806.0" fill="#18715F"/>
+<rect x="642" y="730" width="234" height="145" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="662" y="767.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">2  Parse + map</text>
+<text x="662" y="802.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">Choose columns;</text>
+<text x="662" y="831.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">validate rows and dates.</text>
+<polyline points="876,800 894,800" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="894,800 882.0,794.0 882.0,806.0" fill="#18715F"/>
+<rect x="894" y="730" width="234" height="145" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="914" y="767.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">3  Preview</text>
+<text x="914" y="802.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">Review errors and</text>
+<text x="914" y="831.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">previous-import duplicates.</text>
+<polyline points="1128,800 1146,800" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1146,800 1134.0,794.0 1134.0,806.0" fill="#18715F"/>
+<rect x="1146" y="730" width="234" height="145" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="1166" y="767.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#18715F">4  Confirm import</text>
+<text x="1166" y="802.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">Add historyOnly entries;</text>
+<text x="1166" y="831.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">queue the same autosave.</text>
+<polyline points="1263,730 1263,650" fill="none" stroke="#18715F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1263,650 1257.0,662.0 1269.0,662.0" fill="#18715F"/>
+<rect x="1480" y="240" width="530" height="160" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="1500" y="277.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#245E9C">Supabase Auth</text>
+<text x="1500" y="315.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">App signs in and receives an access token.</text>
+<text x="1500" y="344.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">API verifies bearer tokens with Auth.</text>
+<text x="1500" y="373.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">Validated user identity scopes data access.</text>
+<polyline points="1410,300 1480,300" fill="none" stroke="#245E9C" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1480,300 1468.0,294.0 1468.0,306.0" fill="#245E9C"/>
+<polygon points="1410,300 1422.0,306.0 1422.0,294.0" fill="#245E9C"/>
+<rect x="1480" y="480" width="530" height="345" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="1500" y="517.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#245E9C">Express REST API on Vercel</text>
+<text x="1500" y="555.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">GET / PUT  /plan</text>
+<text x="1500" y="584.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">GET / PUT  /profile</text>
+<text x="1500" y="613.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">Bearer-token authentication</text>
+<text x="1500" y="642.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">Zod validation of profile and plan snapshots</text>
+<text x="1500" y="671.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">User-scoped Supabase queries</text>
+<text x="1500" y="700.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">Returns stored plan fields + capability flags</text>
+<text x="1500" y="729.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">Database constraints protect activity edits</text>
+<text x="1500" y="758.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">and completed savings-transfer records.</text>
+<polyline points="1380,590 1480,590" fill="none" stroke="#245E9C" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1480,590 1468.0,584.0 1468.0,596.0" fill="#245E9C"/>
+<polygon points="1380,590 1392.0,596.0 1392.0,584.0" fill="#245E9C"/>
+<text x="1419" y="570.74" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#245E9C">HTTPS</text>
+<polyline points="1745,480 1745,400" fill="none" stroke="#245E9C" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1745,400 1739.0,412.0 1751.0,412.0" fill="#245E9C"/>
+<text x="1770" y="446.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#245E9C">Verify token</text>
+<text x="1480" y="873.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#245E9C">Full-plan writes preserve history; retries do not</text>
+<text x="1480" y="902.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#245E9C">apply a purchase or income amount again.</text>
+<rect x="40" y="1010" width="2000" height="640" rx="14" fill="#F8F5FC" stroke="#D2C5E5" stroke-width="2"/>
+<text x="63" y="1050.93" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#6B4D97">SUPABASE POSTGRESQL</text>
+<text x="650" y="1052.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#6B4D97">Owner-scoped access via Row Level Security (RLS)</text>
+<rect x="70" y="1090" width="300" height="175" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="90" y="1127.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#6B4D97">auth.users</text>
+<text x="90" y="1164.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">id: authenticated user ID</text>
+<text x="90" y="1193.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Authentication identity</text>
+<text x="90" y="1222.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">managed by Supabase</text>
+<rect x="420" y="1090" width="420" height="275" rx="14" fill="#FFFFFF" stroke="#CAD7DF" stroke-width="2"/>
+<text x="440" y="1127.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#6B4D97">public.profiles</text>
+<text x="440" y="1165.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">id: same authenticated user ID</text>
+<text x="440" y="1194.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">display_name</text>
+<text x="440" y="1223.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">date_of_birth</text>
+<text x="440" y="1252.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">tracking_preference</text>
+<text x="440" y="1281.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D"></text>
+<text x="440" y="1310.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">One profile per user</text>
+<polyline points="370,1175 420,1175" fill="none" stroke="#6B4D97" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="420,1175 408.0,1169.0 408.0,1181.0" fill="#6B4D97"/>
+<text x="375" y="1153.47" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#6B4D97">1:1</text>
+<rect x="885" y="1090" width="1120" height="520" rx="14" fill="#FFFFFF" stroke="#C7B4DC" stroke-width="2"/>
+<text x="907" y="1129.84" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#6B4D97">public.plans</text>
+<text x="1260" y="1130.29" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#6B4D97">One plan per user; JSON fields expanded below</text>
+<text x="910" y="1178.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">user_id: unique link to auth.users.id</text>
+<text x="910" y="1211.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">balance / balance_updated_at</text>
+<text x="910" y="1244.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">savings_amount / savings_percentage</text>
+<text x="910" y="1277.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">savings_income_amount</text>
+<text x="910" y="1310.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">savings_income_percentage</text>
+<text x="910" y="1343.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">income_savings_reserved</text>
+<text x="910" y="1376.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">activity_revision / updated_at</text>
+<text x="910" y="1409.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D"></text>
+<text x="910" y="1442.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">Selected stored columns shown.</text>
+<text x="910" y="1475.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">savingsReserved is derived for the API;</text>
+<text x="910" y="1508.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">the app derives the bill-window reserve.</text>
+<rect x="1390" y="1155" width="590" height="95" rx="14" fill="#FAF8FD" stroke="#CAD7DF" stroke-width="2"/>
+<text x="1410" y="1192.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#6B4D97">pay_period  [JSON]</text>
+<text x="1410" y="1227.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">frequency; nextPayday (irregular: fixed end date)</text>
+<rect x="1390" y="1265" width="590" height="158" rx="14" fill="#FAF8FD" stroke="#CAD7DF" stroke-width="2"/>
+<text x="1410" y="1302.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#6B4D97">bill_items  [JSON array]</text>
+<text x="1410" y="1338.29" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#465E6D">id, name, amount, dueDate</text>
+<text x="1410" y="1367.29" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#465E6D">recurrence: frequency, name, amount,</text>
+<text x="1410" y="1396.29" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#465E6D">anchorDate, nextDueDate</text>
+<rect x="1390" y="1440" width="590" height="145" rx="14" fill="#FAF8FD" stroke="#CAD7DF" stroke-width="2"/>
+<text x="1410" y="1477.02" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#6B4D97">purchases  [JSON activity array]</text>
+<text x="1410" y="1512.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">id, kind, amount, createdAt, optional note</text>
+<text x="1410" y="1541.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">balanceBefore / balanceAfter; savings metadata</text>
+<text x="1410" y="1570.38" font-family="Arial, sans-serif" font-size="18" font-weight="400" fill="#465E6D">historyOnly marks imported past transactions</text>
+<polyline points="220,1265 220,1430 865,1430 865,1190 885,1190" fill="none" stroke="#6B4D97" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="885,1190 873.0,1184.0 873.0,1196.0" fill="#6B4D97"/>
+<text x="385" y="1413.29" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#6B4D97">Same user identity; one saved plan per user</text>
+<polyline points="1990,825 2025,825 2025,980 1690,980 1690,1090" fill="none" stroke="#245E9C" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1690,1090 1696.0,1078.0 1684.0,1078.0" fill="#245E9C"/>
+<polygon points="1990,825 2002.0,831.0 2002.0,819.0" fill="#245E9C"/>
+<polyline points="1690,980 630,980 630,1090" fill="none" stroke="#245E9C" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="630,1090 636.0,1078.0 624.0,1078.0" fill="#245E9C"/>
+<text x="1200" y="967.29" font-family="Arial, sans-serif" font-size="19" font-weight="400" fill="#245E9C">Authenticated reads / writes under owner RLS</text>
+<text x="70" y="1518.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">JSON boxes are embedded fields in public.plans,</text>
+<text x="70" y="1548.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">not separate bills or transactions tables.</text>
+<text x="70" y="1578.2" font-family="Arial, sans-serif" font-size="20" font-weight="400" fill="#465E6D">CSV files are parsed locally; imported rows enter the activity array.</text>
+<text x="40" y="1704.11" font-family="Arial, sans-serif" font-size="21" font-weight="400" fill="#465E6D">Current scope: Android + iOS. Bank syncing is deferred; behavioral analytics are not yet implemented.</text>
+</svg>
