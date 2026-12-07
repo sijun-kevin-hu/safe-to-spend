@@ -48,7 +48,8 @@ SELECT/INSERT/UPDATE policies. No production accounts or plans were changed.
 
 ## Regression checks
 
-- Frontend: 80 tests; backend: 29 tests; both TypeScript checks and backend build.
+- Frontend: 80 tests; backend: 29 tests; both TypeScript checks, backend build,
+  and web/iOS/Android exports.
 - Comparison tests fail against the original autosave implementation and pass
   with the fix, including nested JSONB ordering and real array/value edits.
 - Component tests render the real onboarding component with saved, pending,

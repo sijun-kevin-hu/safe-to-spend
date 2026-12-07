@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 
-const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/)
+const env = Object.fromEntries((fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '').split(/\r?\n/)
   .filter(line => /^EXPO_PUBLIC_\w+=/.test(line)).map(line => {
     const i = line.indexOf('='); return [line.slice(0, i), line.slice(i + 1).replace(/^["']|["']$/g, '')];
   }));
