@@ -120,20 +120,20 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
       : period.frequency === "irregular" ? "How long should this money last?" : "When’s your next payday?"}</Text>
     {step === "tracking" && <>
       <TrackingPreferencePicker value={choice} onChange={setChoice} />
-      <AppButton title="Continue" disabled={saveState !== "saved"} onPress={() => {
+      <AppButton title="Continue" onPress={() => {
         if (supportsPayPeriod && !payPeriod) setStep("period");
         else start();
       }} />
     </>}
     {step === "period" && <>
       <PayFrequencyPicker value={period} onChange={value => { setPeriod(value); setPeriodError(""); }} allowIrregular={supportsIrregularPeriods} />
-      <AppButton title="Continue" disabled={saveState !== "saved"} onPress={() => setStep("payday")} />
+      <AppButton title="Continue" onPress={() => setStep("payday")} />
     </>}
     {step === "payday" && <>
       <Text style={ui.body}>{payFrequencies.find(f => f.value === period.frequency)?.label}</Text>
       <PaydayPicker value={period} onChange={value => { setPeriod(value); setPeriodError(""); }} />
       {!!periodError && <Text accessibilityRole="alert" style={ui.error}>{periodError}</Text>}
-      <AppButton title={needsGuide ? "Continue" : "Get started"} onPress={start} disabled={saveState !== "saved"} />
+      <AppButton title={needsGuide ? "Continue" : "Get started"} onPress={start} disabled={!needsGuide && saveState !== "saved"} />
     </>}
     {previousStep && <AppButton title="Back" variant="text" onPress={() => setStep(previousStep)} />}
     {saveState !== "saved" && <SaveStatus />}

@@ -23,6 +23,29 @@ const input = {
   purchases: [{ id: 'one', amount: 12.34, createdAt: '2026-09-15T12:01:00.000Z' }],
 };
 
+for (const mode of ['purchases', 'balance']) {
+  test(`${mode} onboarding confirms the full snapshot and rejects a discarded preference`, async () => {
+    const originalFetch = global.fetch;
+    const plan = { ...input, trackingPreference: mode, balance: 1000,
+      payPeriod: { frequency: 'monthly', nextPayday: '2099-01-20' },
+      purchases: [{ id: 'start', kind: 'balance_check_in', amount: 0,
+        balanceBefore: null, balanceAfter: 1000, createdAt: input.balanceUpdatedAt }],
+      savingsTracker: { goal: 500, current: 50, contributions: [] } };
+    let response = { ...plan, savingsReserved: 0, supportsSavingsTracker: true, supportsPayPeriod: true };
+    global.fetch = async (_url, options) => {
+      assert.equal(options.headers.Authorization, 'Bearer mock');
+      if (options.method === 'PUT') assert.deepEqual(JSON.parse(options.body), plan);
+      return { ok: true, json: async () => response };
+    };
+    try {
+      assert.equal((await requestPlan('preview', plan)).trackingPreference, mode);
+      assert.equal((await requestPlan('preview')).trackingPreference, mode);
+      response = { ...response, trackingPreference: null };
+      await assert.rejects(requestPlan('preview', plan), /did not save your balance or transactions/);
+    } finally { global.fetch = originalFetch; }
+  });
+}
+
 test('save confirmation accepts JSONB key order but rejects missing tracking and wrong balances', async () => {
   const originalFetch = global.fetch;
   let response = { ...input, savingsReserved: 0, purchases: [{

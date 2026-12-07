@@ -1,5 +1,14 @@
 export type SaveState = "saved" | "pending" | "saving" | "invalid" | "error";
 
+// JSON objects (including JSONB responses) have no meaningful key order.
+// Keep array order: bills, activity and contributions are ordered snapshots.
+function snapshotKey(value: unknown): string {
+  return JSON.stringify(value, (_key, item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+  });
+}
+
 /** One request at a time; edits made during a request are saved next. */
 export class Autosave<T> {
   private latest: T | null;
@@ -16,7 +25,7 @@ export class Autosave<T> {
     private retryDelay = 5000,
   ) {
     this.latest = initial;
-    this.saved = JSON.stringify(initial);
+    this.saved = snapshotKey(initial);
   }
 
   update(value: T | null) {
@@ -27,7 +36,7 @@ export class Autosave<T> {
       this.onState("invalid");
     } else if (this.running) {
       this.onState("saving");
-    } else if (JSON.stringify(value) === this.saved) {
+    } else if (snapshotKey(value) === this.saved) {
       this.onState("saved");
     } else {
       this.onState("pending");
@@ -42,7 +51,7 @@ export class Autosave<T> {
   private async flush() {
     if (this.stopped || this.running || this.latest === null) return;
     const snapshot = this.latest;
-    const key = JSON.stringify(snapshot);
+    const key = snapshotKey(snapshot);
     if (key === this.saved) return;
     this.running = true;
     this.onState("saving");
@@ -58,7 +67,7 @@ export class Autosave<T> {
     if (this.stopped) return;
     if (this.latest === null) {
       this.onState("invalid");
-    } else if (JSON.stringify(this.latest) === this.saved) {
+    } else if (snapshotKey(this.latest) === this.saved) {
       this.onState("saved");
     } else {
       this.onState(failed ? "error" : "pending");

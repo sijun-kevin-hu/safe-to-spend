@@ -34,6 +34,49 @@ test('loading does not save; rapid edits coalesce into the latest value', async 
   queue.dispose();
 });
 
+test('onboarding mount does not save an unchanged plan with reordered JSON fields', async () => {
+  // The earlier provider put payPeriod first on load and after trackingPreference
+  // on update. JSON.stringify treated that unchanged plan as an edit.
+  const initial = {
+    payPeriod: null, activityRevision: 0, balance: 0, trackingPreference: null,
+    balanceUpdatedAt: null, purchases: [], savingsAmount: null,
+    savingsPercentage: null, billItems: [],
+  };
+  const { payPeriod, ...rest } = initial;
+  const writes = [], states = [];
+  const queue = new Autosave(initial, async value => {
+    writes.push(value);
+    throw Error('This request should never happen, even with an unavailable API');
+  }, state => states.push(state), 5, 5);
+  try {
+    queue.update({ ...rest, payPeriod });
+    await wait(25);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(states, ['saved']);
+  } finally { queue.dispose(); }
+});
+
+test('autosave ignores nested JSONB key order but persists real edits and array ordering', async () => {
+  const initial = { savingsTracker: { goal: 500, current: 25, contributions: [] },
+    billItems: [{ id: 'one', amount: 20 }, { id: 'two', amount: 30 }] };
+  const same = { billItems: [{ amount: 20, id: 'one' }, { amount: 30, id: 'two' }],
+    savingsTracker: { contributions: [], current: 25, goal: 500 } };
+  const writes = [];
+  const queue = new Autosave(initial, async value => writes.push(value), () => {}, 5);
+  try {
+    queue.update(same);
+    await wait(20);
+    assert.deepEqual(writes, []);
+    const edited = { ...same, savingsTracker: { ...same.savingsTracker, current: 50 } };
+    queue.update(edited);
+    await wait(20);
+    const reordered = { ...edited, billItems: [...edited.billItems].reverse() };
+    queue.update(reordered);
+    await wait(20);
+    assert.deepEqual(writes, [edited, reordered]);
+  } finally { queue.dispose(); }
+});
+
 test('edits during a slow request are saved afterward, without concurrent writes', async () => {
   const first = deferred();
   const writes = [];
