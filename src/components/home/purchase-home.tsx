@@ -23,10 +23,14 @@ export function ActivityContent({ compact = false, onSaved }: {
   onSaved?: (message: string) => void;
 } = {}) {
   const { balanceUpdatedAt, updateBalance, purchases, addTransaction,
-    saveState, supportsIncome } = usePlan();
-  const [kind, setKind] = useState<TransactionKind>("purchase");
+    saveState, supportsIncome, supportsMoneyMovements, savingsReserved, savingsTracker, contributeSavings, dismissSavingsMessage } = usePlan();
+  const [kind, setKind] = useState<TransactionKind | "savings">("purchase");
   const isIncome = kind === "income";
-  const entryName = isIncome ? "Income" : "Purchase";
+  const isSavings = kind === "savings";
+  const entryName = isSavings ? "Savings" : isIncome ? "Income" : "Purchase";
+  const [addingSavings, setAddingSavings] = useState(false);
+  const showEntry = !isSavings || savingsReserved === 0 || addingSavings;
+  const [alreadyReflected, setAlreadyReflected] = useState(false);
   const [startingBalance, setStartingBalance] = useState("");
   const [settingBalance, setSettingBalance] = useState(false);
   const [amount, setAmount] = useState("");
@@ -55,10 +59,12 @@ export function ActivityContent({ compact = false, onSaved }: {
       setSettingBalance(false);
       setStartingBalance("");
       submitted.current = false;
+      setAmount(""); setNote(""); setAlreadyReflected(false);
+      if (isSavings) { dismissSavingsMessage(); setAddingSavings(false); }
       if (onSaved) onSaved(pendingConfirmation);
       else setNotice(pendingConfirmation);
     }
-  }, [pendingConfirmation, saveState, onSaved]);
+  }, [pendingConfirmation, saveState, onSaved, isSavings, dismissSavingsMessage]);
 
   function submitStartingBalance() {
     if (submitted.current || pendingConfirmation || saveState !== "saved" || balanceUpdatedAt) return;
@@ -77,7 +83,7 @@ export function ActivityContent({ compact = false, onSaved }: {
 
   function submit() {
     if (submitted.current || pendingConfirmation || saveState !== "saved" || !balanceUpdatedAt) return;
-    if (isIncome && !supportsIncome) return;
+    if ((isIncome && !supportsIncome) || (isSavings && !supportsMoneyMovements)) return;
     const value = Number(amount);
     if (!amount.trim() || !Number.isFinite(value) || value < 0.01 || value > 1e12) {
       setError(`Enter a valid ${kind} amount of at least $0.01.`);
@@ -85,27 +91,18 @@ export function ActivityContent({ compact = false, onSaved }: {
     }
     submitted.current = true;
     Keyboard.dismiss();
-    try { addTransaction(kind, value, note); }
+    try {
+      if (isSavings) contributeSavings(value, alreadyReflected);
+      else addTransaction(kind, value, note);
+    }
     catch (cause) { submitted.current = false; setError(cause instanceof Error ? cause.message : "Unable to record activity."); return; }
     setNotice("");
     setPendingConfirmation(`${entryName} logged · ${formatCurrency(value)}`);
-    setAmount("");
-    setNote("");
     setError("");
   }
 
   return <>
-    {!compact && <>
-      <SpendingRoom />
-      <SavingsToSetAside />
-      <View style={styles.monthSummary}>
-        <View style={styles.monthDescription}>
-          <Text style={styles.monthLabel}>Spent this month</Text>
-          <Text style={styles.caption}>Logged purchases · {now.toLocaleDateString(undefined, { month: "long" })}</Text>
-        </View>
-        <Text style={styles.monthTotal}>{formatCurrency(monthTotal)}</Text>
-      </View>
-    </>}
+    {!compact && <SpendingRoom />}
     {!balanceUpdatedAt || settingBalance ? <View style={ui.card}>
       <Text style={ui.sectionTitle}>Start with your balance</Text>
       <Text style={ui.body}>Enter your spending-account balance, excluding money already in savings. Purchases and savings transfers subtract from it; income adds to it.</Text>
@@ -119,13 +116,16 @@ export function ActivityContent({ compact = false, onSaved }: {
       <SaveStatus />
     </View> : <View style={ui.card}>
       <View style={styles.toggle}>
-        {(["purchase", "income"] as const).map((value) => <View key={value} style={styles.toggleOption}>
-          <AppButton title={value === "purchase" ? "Purchase" : "Income"}
-            disabled={!!pendingConfirmation}
+        {(["purchase", "income", "savings"] as const).map((value) => <View key={value} style={styles.toggleOption}>
+          <AppButton compact title={value === "savings" ? "Savings" : value === "purchase" ? "Purchase" : "Income"}
+            disabled={!!pendingConfirmation || saveState !== "saved"}
             selected={kind === value} variant={kind === value ? "primary" : "secondary"}
             onPress={() => {
               if (kind === value) return;
+              Keyboard.dismiss();
               setKind(value);
+              setAddingSavings(false);
+              setAlreadyReflected(false);
               setAmount("");
               setNote("");
               setError("");
@@ -134,7 +134,24 @@ export function ActivityContent({ compact = false, onSaved }: {
             }} />
         </View>)}
       </View>
-      <Text accessibilityRole="header" style={ui.sectionTitle}>{isIncome ? "Log income" : "Log a purchase"}</Text>
+      {!isSavings && savingsReserved > 0 && <AppButton
+        title={`Savings · ${formatCurrency(savingsReserved)} to set aside →`} variant="secondary"
+        disabled={!!pendingConfirmation || saveState !== "saved"} onPress={() => {
+          Keyboard.dismiss(); setKind("savings"); setAddingSavings(false); setAmount(""); setNote(""); setError(""); setNotice(""); setAlreadyReflected(false);
+        }} />}
+      {isSavings && <>
+        <View style={ui.row}>
+          <Text style={ui.body}>Total saved</Text>
+          <Text selectable style={[ui.money, { color: palette.savings, fontSize: 24 }]}>{formatCurrency(savingsTracker.current)}</Text>
+        </View>
+        <SavingsToSetAside embedded />
+        {savingsReserved > 0 && !addingSavings && <AppButton title="Add other savings" variant="text"
+          disabled={saveState !== "saved"} onPress={() => setAddingSavings(true)} />}
+      </>}
+      {showEntry && <>
+      <Text accessibilityRole="header" style={ui.sectionTitle}>{isSavings ? "Add savings" : isIncome ? "Log income" : "Log a purchase"}</Text>
+      {isSavings && <Text style={ui.body}>Record money you’ve moved to savings.</Text>}
+      {isSavings && !supportsMoneyMovements && <Text accessibilityRole="alert" style={ui.error}>Savings logging is unavailable right now.</Text>}
       {isIncome && !supportsIncome && <Text accessibilityRole="alert" style={ui.error}>
         Income logging isn’t available yet. You can update your balance instead.
       </Text>}
@@ -145,21 +162,36 @@ export function ActivityContent({ compact = false, onSaved }: {
           editable={!pendingConfirmation}
           onChangeText={(value) => { submitted.current = false; setAmount(value); setError(""); }} />
       </View>
-      <View>
+      {!isSavings && <View>
         <Text style={ui.label}>{isIncome ? "Where from? (optional)" : "What was it? (optional)"}</Text>
         <TextInput accessibilityLabel={`${entryName} description (optional)`} value={note}
           editable={!pendingConfirmation}
           onChangeText={setNote} maxLength={120} placeholder={isIncome ? "Paycheck, tips, freelance…" : "Coffee, groceries, lunch…"}
           placeholderTextColor={palette.muted} style={ui.input} returnKeyType="done"
           onSubmitEditing={submit} />
-      </View>
+      </View>}
+      {isSavings && <>
+        <AppButton title={alreadyReflected ? "✓ Already included in my balance" : "Already included in my balance"}
+          variant="secondary" selected={alreadyReflected} disabled={!!pendingConfirmation}
+          onPress={() => setAlreadyReflected(value => !value)} />
+        <Text style={ui.body}>{alreadyReflected ? "Balance stays the same." : "Subtracts from your spending balance."}</Text>
+      </>}
       {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
-      <AppButton title={isIncome ? "Add income" : "Add purchase"}
-        disabled={!!pendingConfirmation || saveState !== "saved" || (isIncome && !supportsIncome)} onPress={submit} />
+      <AppButton title={isSavings ? "Record savings" : isIncome ? "Add income" : "Add purchase"}
+        disabled={!!pendingConfirmation || saveState !== "saved" || (isIncome && !supportsIncome) || (isSavings && !supportsMoneyMovements)} onPress={submit} />
       {!!notice && <Text accessibilityLiveRegion="polite" style={ui.body}>{notice}</Text>}
+      </>}
       <SaveStatus />
     </View>}
-
+    {!compact && <>
+      <View style={styles.monthSummary}>
+        <View style={styles.monthDescription}>
+          <Text style={styles.monthLabel}>Spent this month</Text>
+          <Text style={styles.caption}>Logged purchases · {now.toLocaleDateString(undefined, { month: "long" })}</Text>
+        </View>
+        <Text style={styles.monthTotal}>{formatCurrency(monthTotal)}</Text>
+      </View>
+    </>}
   </>;
 }
 

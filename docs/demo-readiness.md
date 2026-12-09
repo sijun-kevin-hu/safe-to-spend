@@ -48,13 +48,15 @@ The revised flow now records bill payments and savings movements. **Already refl
 
 ## Phone rehearsal before presenting
 
-1. Install **TestFlight build 7** and verify the build number. Use a dummy demo account. Google requires an installed/development build; use email sign-in in Expo Go.
+The December 9 savings UI described below is local source and is not in TestFlight build 7. Use an updated development build/export for this rehearsal; the existing build retains the earlier controls.
+
+1. Use a development build/export containing the December 9 UI. **TestFlight build 7** remains the earlier release. Use a dummy demo account. Google requires an installed/development build; use email sign-in in Expo Go.
 2. Set a $1,000 spending-account balance (excluding existing savings), a payday after the bill date, and a $200 bill before payday. Home should show $800 safe to spend.
-3. Set a $500 savings goal and $50 current savings. Details alone keep balance $1,000 and safe to spend $800. **Add savings $25** should give balance $975, savings $75, and safe to spend $775.
+3. In Savings, use **Edit saved total → $50 → Update total**. This keeps balance $1,000 and safe to spend $800. **Add savings → $25 → Record savings** should give balance $975, savings $75, and safe to spend $775.
 4. Mark the $200 bill paid and choose **Pay and subtract from balance**. Balance becomes $775; the bill reserve is released and safe to spend stays $775.
-5. In Savings, choose **Percentage of income → 10 → Save income savings target**. Log $100 income. Balance becomes $875; Home shows a $10 set-aside reminder and $865 safe to spend. The saved total remains $75.
-6. Move the money yourself, then **Mark set aside → Set aside and subtract from balance**. Balance becomes $865, savings $85, and safe to spend stays $865. Only choose Already reflected if your balance already includes that movement.
-7. Wait for confirmation, close/reopen, and verify the same totals and Activity receipts. Check date picker, keyboard dismissal, scrolling, and sheets on the demo phone. In balance mode, income entry is under **Log purchase or income**.
+5. In Savings, choose **Percent → 10 → Save settings**. Log $100 income. Balance becomes $875; Home shows a $10 set-aside reminder and $865 safe to spend. The saved total remains $75.
+6. Move the money yourself, then **Savings → ✓ Mark set aside** (or use the task inside Your balance in balance mode). Balance becomes $865, savings $85, and safe to spend stays $865. Use **More options → Balance already includes this** if your balance already includes that movement.
+7. Wait for confirmation, close/reopen, and verify the same totals and Activity receipts. Check date picker, keyboard dismissal, scrolling, and sheets on the demo phone. In balance mode, purchase, income and savings entry are under **Log activity**.
 8. If demonstrating notifications or CSV, rehearse actual notification permission/delivery and native file selection. A complete live Google sign-in, physical-phone notifications/background behavior, and native CSV selection remain unverified here.
 
 ## Follow-up after the demo
@@ -69,6 +71,8 @@ Build the backend and export the app, then serve the export with clean-URL suppo
 ONBOARDING_URL=http://127.0.0.1:8094 node tests/browser/onboarding.cjs
 ONBOARDING_URL=http://127.0.0.1:8094 node tests/browser/demo.cjs
 ONBOARDING_URL=http://127.0.0.1:8094 node tests/browser/money-corrections.cjs
+ONBOARDING_URL=http://127.0.0.1:8094 node tests/browser/savings.cjs
+ONBOARDING_URL=http://127.0.0.1:8094 node tests/browser/home-savings.cjs
 ```
 
 All remote browser requests are intercepted, and only synthetic account data is used.

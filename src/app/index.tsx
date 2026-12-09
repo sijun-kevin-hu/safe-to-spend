@@ -20,7 +20,7 @@ export default function HomeScreen() {
 
 function BalanceHome() {
   const { balance, balanceUpdatedAt, updateBalance,
-    purchases, saveState } = usePlan();
+    purchases, saveState, savingsMessage, dismissSavingsMessage } = usePlan();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -47,7 +47,6 @@ function BalanceHome() {
 
   return <><Screen>
     <SpendingRoom />
-    <SavingsToSetAside />
 
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.sectionTitle}>Your balance</Text>
@@ -56,6 +55,7 @@ function BalanceHome() {
         ? `Balance last checked: ${formatTimestamp(balanceUpdatedAt)}`
         : "Confirm your current balance before logging purchases or income."}</Text>
       {purchases[0] && <Text style={styles.caption}>Last activity logged: {formatTimestamp(purchases[0].createdAt)}</Text>}
+      <SavingsToSetAside embedded />
       <View style={styles.entry}>
         <Text accessibilityRole="header" style={ui.sectionTitle}>Balance check-in</Text>
         <Text style={ui.body}>Enter your spending-account balance, excluding money already in savings. No need to log purchases or income already included.</Text>
@@ -65,7 +65,7 @@ function BalanceHome() {
         {balanceUpdatedAt && <Text style={styles.caption}>Include your latest purchases and income. This replaces the balance above.</Text>}
         {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
         <AppButton title="Update balance" disabled={saveState !== "saved"} onPress={submit} />
-        <AppButton title="Log purchase or income"
+        <AppButton title="Log activity"
           variant="text" onPress={() => {
             Keyboard.dismiss();
             dismissConfirmation();
@@ -87,6 +87,7 @@ function BalanceHome() {
   </Screen>
     {activityOpen && <ActivitySheet onClose={() => setActivityOpen(false)}
       onLogged={(message) => setConfirmation({ id: Date.now(), message })} />}
+    {!!savingsMessage && <Snackbar message={savingsMessage} onDismiss={dismissSavingsMessage} />}
     {confirmation && <Snackbar key={confirmation.id} message={confirmation.message} onDismiss={dismissConfirmation} />}
   </>;
 }

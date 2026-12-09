@@ -116,10 +116,10 @@ async function main() {
         assert.equal(Number(await p.getByRole('textbox', { name: 'Starting balance', exact: true }).inputValue()), 1000);
         await click(p, 'Continue');
         await click(p, 'Skip for now');
-        await p.getByRole('textbox', { name: 'Savings goal', exact: true }).fill('500');
+        assert.equal(await p.getByRole('textbox', { name: 'Savings goal', exact: true }).count(), 0);
         await p.getByRole('textbox', { name: 'Current savings', exact: true }).fill('50');
         assert.equal(f.writes.length, 0, 'draft navigation never persists partial setup');
-        await click(p, 'Save savings details');
+        await click(p, 'Finish setup');
         await heading(p, 'Saving your setup');
         await p.getByText('Changes not saved yet. Retrying automatically. Keep the app open.', { exact: true }).waitFor();
         assert.equal(f.stored().trackingPreference, null, 'failed saves cannot complete onboarding');
@@ -130,7 +130,7 @@ async function main() {
         assert.equal(f.stored().trackingPreference, mode);
         assert.equal(f.stored().payPeriod.frequency, 'monthly');
         assert.equal(f.stored().payPeriod.nextPayday, '2099-01-20');
-        assert.deepEqual(f.stored().savingsTracker, { goal: 500, current: 50, contributions: [] });
+        assert.deepEqual(f.stored().savingsTracker, { goal: null, current: 50, contributions: [] });
         assert.equal(f.stored().purchases.length, 1, 'only one starting balance entry');
         await p.reload();
         await p.getByRole('button', { name: 'How is this calculated?', exact: true }).waitFor();

@@ -76,11 +76,9 @@ export function receiveTransaction(
     return { tracking, tracker };
   const next = movementTracker(tracker);
   const rule = tracker.incomeRule;
-  const limit =
-    tracker.goal && tracker.goal > 0
-      ? Math.max(0, money(tracker.goal - tracker.current - savingsToSetAside(tracker)))
-      : undefined;
-  const amount = targetAmount(rule, entry.amount, limit);
+  // Goals are retired. Preserve historical target limits when correcting old
+  // activity, but never let a hidden legacy goal stop savings from new income.
+  const amount = targetAmount(rule, entry.amount);
   if (amount > 0) {
     next.incomeTargets = [
       ...(next.incomeTargets ?? []),
@@ -90,7 +88,6 @@ export function receiveTransaction(
         amount,
         createdAt: entry.createdAt,
         rule: { ...rule },
-        ...(limit !== undefined ? { limit } : {}),
       },
     ];
   }

@@ -60,11 +60,11 @@ async function demo(browser, mode) {
     assert.equal(f.stored().billItems.length, 0);
 
     await click(p, '‹ Back to Plan'); await click(p, 'Open Savings');
-    await field(p, 'Savings goal').fill('500'); await field(p, 'Current savings').fill('50');
-    await click(p, 'Save savings details'); await saved(p);
-    assert.equal(f.stored().savingsTracker.goal, 500); assert.equal(f.stored().savingsTracker.current, 50);
+    await click(p, 'Edit saved total'); await field(p, 'Current savings').fill('50');
+    await click(p, 'Update total'); await saved(p);
+    assert.equal(f.stored().savingsTracker.goal, null); assert.equal(f.stored().savingsTracker.current, 50);
     const before = structuredClone(f.stored());
-    await field(p, 'Savings contribution').fill('25'); f.failSave(); await click(p, 'Add savings');
+    await click(p, 'Add savings'); await field(p, 'Savings contribution').fill('25'); f.failSave(); await click(p, 'Record savings');
     await p.getByText('Changes not saved yet. Retrying automatically. Keep the app open.', { exact: true }).filter({ visible: true }).first().waitFor();
     assert.equal(await p.getByText('Savings contribution recorded.', { exact: true }).count(), 0, 'no early success');
     const failed = structuredClone(f.writes.at(-1));
@@ -76,24 +76,24 @@ async function demo(browser, mode) {
     assert.equal(f.stored().purchases[0].kind, 'savings');
     await layouts(p, `${mode} savings`);
 
-    await click(p, 'Percentage of income'); await field(p, 'Savings percentage per income').fill('10');
-    await click(p, 'Save income savings target'); await saved(p);
+    await click(p, 'Percent'); await field(p, 'Savings percentage per income').fill('10');
+    await click(p, 'Save settings'); await saved(p);
     await tab(p, 'Home');
-    if (mode === 'balance') await click(p, 'Log purchase or income');
+    if (mode === 'balance') await click(p, 'Log activity');
     await field(p, 'Purchase amount').fill('10');
     await field(p, 'Purchase description (optional)').fill('Demo coffee');
     await click(p, 'Add purchase');
     await p.getByText('Purchase logged · $10.00', { exact: true }).waitFor();
     assert.equal(f.stored().balance, 890);
-    if (mode === 'balance') { assert.equal(await p.getByRole('dialog').count(), 0); await click(p, 'Log purchase or income'); }
+    if (mode === 'balance') { assert.equal(await p.getByRole('dialog').count(), 0); await click(p, 'Log activity'); }
     await click(p, 'Income'); await field(p, 'Income amount').fill('100');
     await field(p, 'Income description (optional)').fill('Demo income'); await click(p, 'Add income');
     await p.getByText('Income logged · $100.00', { exact: true }).waitFor();
     assert.equal(f.stored().balance, 990);
     assert.equal(f.stored().savingsTracker.current, 75);
     assert.equal(f.stored().savingsTracker.incomeTargets[0].amount, 10);
-    await p.reload(); await p.getByRole('heading', { name: 'Savings to set aside', exact: true }).waitFor();
-    await click(p, 'Mark set aside'); await click(p, 'Set aside and subtract from balance'); await saved(p);
+    await p.reload(); if(mode === 'purchases') await click(p, 'Savings · $10.00 to set aside →'); await p.getByRole('heading', { name: 'To set aside', exact: true }).waitFor();
+    await click(p, '✓ Mark set aside'); await saved(p);
     assert.equal(f.stored().balance, 980); assert.equal(f.stored().savingsTracker.current, 85);
 
     await tab(p, 'Activity'); await p.getByRole('button', { name: /^Demo coffee,/ }).click();

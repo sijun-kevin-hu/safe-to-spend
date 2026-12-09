@@ -42,7 +42,7 @@ test('new savings reduce balance and spendable money; already-reflected transfer
  }
  assert.throws(()=>saveMoney({...state(),balanceUpdatedAt:null},tracker(),contribution(),false));
 });
-test('future incomes get persistent percentage or fixed targets capped by income and remaining goal',()=>{
+test('future incomes get persistent percentage or fixed targets capped only by income',()=>{
  for(const [kind,value,amount] of [['percentage',10,10],['fixed',25,25],['fixed',200,100]]){
   const next=receiveTransaction(state(),rule(kind,value),income());
   assert.equal(savingsToSetAside(next.tracker),amount); assert.equal(next.tracking.balance,1100);
@@ -51,8 +51,11 @@ test('future incomes get persistent percentage or fixed targets capped by income
   assert.equal(pendingSavings(JSON.parse(JSON.stringify(next.tracker)))[0].remaining,amount);
  }
  const noRule=receiveTransaction(state(),tracker(),income());assert.equal(savingsToSetAside(noRule.tracker),0);
- const capped=receiveTransaction(state(),{...rule('fixed',50),current:480},income());assert.equal(savingsToSetAside(capped.tracker),20);
- const full=receiveTransaction(capped.tracking,capped.tracker,income(100,'second'));assert.equal(full.tracker.incomeTargets.length,1);
+ const capped=receiveTransaction(state(),{...rule('fixed',50),current:480},income());assert.equal(savingsToSetAside(capped.tracker),50);
+ const full=receiveTransaction(capped.tracking,capped.tracker,income(100,'second'));assert.equal(full.tracker.incomeTargets.length,2);assert.equal(savingsToSetAside(full.tracker),100);
+ const reached=receiveTransaction(state(),{...rule('fixed',50),current:500},income());assert.equal(savingsToSetAside(reached.tracker),50);
+ const legacy={...capped.tracker,incomeTargets:[{...capped.tracker.incomeTargets[0],amount:20,limit:20}]};
+ assert.equal(reconcileSavings(legacy,capped.tracking.purchases,capped.tracking.purchases).incomeTargets[0].amount,20);
  const enabled={...movementTracker(noRule.tracker),incomeRule:{kind:'percentage',value:10}};assert.deepEqual(enabled.incomeTargets,[]);
 });
 test('set-aside confirmation exchanges pending reserve for actual savings without a second deduction',()=>{

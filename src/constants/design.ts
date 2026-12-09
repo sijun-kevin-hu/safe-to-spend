@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 export const palette = {
   background: "#F6F8F7", surface: "#FFFFFF", text: "#172B23",
   muted: "#52665E", accent: "#167D5A", border: "#CBD8D1",
+  savings: "#6956A4", savingsSoft: "#EEEAF8",
   soft: "#E8F5EF", danger: "#B42318", dangerSoft: "#FDECEC",
 } as const;
 

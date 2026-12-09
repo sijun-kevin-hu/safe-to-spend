@@ -8,11 +8,11 @@ Safe to spend = spending-account balance − upcoming bills − pending savings 
 
 ## What the app does
 
-- **Home:** see your spending room and either log purchases/income or check in with your current balance.
-- **Plan:** manage recurring bills, a payday or custom planning window, and savings goals. Optionally set aside a fixed amount or percentage of newly logged income.
+- **Home:** see your spending room and log purchases, income, or savings in separate categories, or check in with your current balance.
+- **Plan:** manage recurring bills, a payday or custom planning window, and your saved total. Optionally set aside a fixed amount or percentage of newly logged income.
 - **Activity:** view, correct, or delete entries and import historical transactions from CSV without changing your balance.
 
-Enter your spending-account balance, excluding money already in savings. Bill payments and savings transfers subtract from that balance. Choose **Already reflected in my balance** if you already included that payment. Savings goal/current-total corrections do not change your spending balance. The app records money movements; it does not transfer money between bank accounts.
+Enter your spending-account balance, excluding money already in savings. Bill payments and savings transfers subtract from that balance. For a transfer already included in your balance, select **Already included in my balance**; bill payments offer **Already reflected in my balance**. Saved-total corrections do not change your spending balance. The app records money movements; it does not transfer money between bank accounts.
 
 Changes save to your account automatically after you confirm a form. Keep the app open until it shows that changes are saved; failed saves retry automatically.
 

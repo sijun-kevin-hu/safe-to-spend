@@ -10,7 +10,7 @@ import type { Bill } from "@/types/bill";
 import { useCallback, useEffect, useState } from "react";
 import { BackHandler, Keyboard, Text, View } from "react-native";
 
-export type SetupDraft = { balance: string; bill: Bill | null; savingsGoal: string; savingsCurrent: string; keepSavings?: boolean };
+export type SetupDraft = { balance: string; bill: Bill | null; savingsCurrent: string; keepSavings?: boolean };
 type Step = "balance" | "bills" | "savings";
 
 type GuidedSetupProps = {
@@ -97,19 +97,16 @@ export function GuidedSetup({ draft, onChange, onBack, onFinish,
       <AppButton title="Skip for now" variant="text" disabled={!supportsSavingsTracker && !ready} onPress={() => nextBill({ ...draft, bill: null })} />
     </>)}
     {step === "savings" && <>
-      <Text accessibilityRole="header" style={ui.title}>A savings goal?</Text>
-      <Text style={ui.body}>Enter money already saved outside your spending balance. You can add new savings and choose an income savings target in Plan.</Text>
+      <Text accessibilityRole="header" style={ui.title}>Any money already saved?</Text>
+      <Text style={ui.body}>Enter your total savings, separate from your spending balance. You can add more and save from each income in Plan.</Text>
       <View style={ui.card}>
-        <Text style={ui.label}>Savings goal (optional)</Text>
-        <CurrencyInput accessibilityLabel="Savings goal" value={draft.savingsGoal} error={!!error}
-          onChangeText={savingsGoal => { onChange({ ...draft, savingsGoal }); setError(""); }} />
         <Text style={ui.label}>Current savings</Text>
         <CurrencyInput accessibilityLabel="Current savings" value={draft.savingsCurrent} error={!!error}
           onChangeText={savingsCurrent => { onChange({ ...draft, savingsCurrent }); setError(""); }} />
         {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
       </View>
-      <AppButton title="Save savings details" disabled={!ready} onPress={() => {
-        const message = savingsAmountError(draft.savingsGoal, true) || savingsAmountError(draft.savingsCurrent);
+      <AppButton title="Finish setup" disabled={!ready} onPress={() => {
+        const message = savingsAmountError(draft.savingsCurrent);
         if (message) { setError(message); return; }
         Keyboard.dismiss();
         onFinish(draft);

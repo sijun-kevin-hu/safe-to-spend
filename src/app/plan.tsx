@@ -50,7 +50,7 @@ export default function PlanScreen() {
       {section !== "overview" && <AppButton title="‹ Back to Plan" variant="text" onPress={() => openSection("overview")} />}
       {section === "overview" && <>
         <Text accessibilityRole="header" style={ui.title}>Your plan</Text>
-        <Text style={ui.body}>Track your savings goals and upcoming bills.</Text>
+        <Text style={ui.body}>Manage your savings and upcoming bills.</Text>
         <PlanCard title="Pay period"
           amount={payFrequencies.find(f => f.value === payPeriod?.frequency)?.label ?? "Choose your period"}
           description={periodEnd ? `${payPeriod?.frequency === "irregular" ? "Planned through" : "Until"} ${formatBillDate(periodEnd)} · Change your dates` : "Match safe to spend to your payday"}
@@ -58,7 +58,7 @@ export default function PlanScreen() {
         <PlanCard
           title="Savings"
           amount={formatCurrency(savingsTracker.current)}
-          description={savingsTracker.goal ? `Saved toward ${formatCurrency(savingsTracker.goal)} · View progress` : "Current savings · Add a goal"}
+          description="Add savings · Save from each income"
           onPress={() => openSection("savings")}
         />
         <PlanCard

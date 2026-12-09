@@ -14,6 +14,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 const activityColors = {
+  savings: palette.savings,
+  savingsBackground: palette.savingsSoft,
   income: palette.accent,
   incomeBackground: palette.soft,
   purchase: palette.text,
@@ -77,7 +79,7 @@ export default function ActivityScreen() {
           const income = entry.kind === "income";
           const transfer = entry.kind === "savings_transfer" || entry.kind === "savings";
           const starting = checkIn && entry.balanceBefore === null;
-          const label = transfer ? "Moved to savings" : checkIn ? (starting ? "Starting balance" : "Balance check-in") : income ? "Income" : "Purchase";
+          const label = transfer ? "Savings" : checkIn ? (starting ? "Starting balance" : "Balance check-in") : income ? "Income" : "Purchase";
           const change = entry.balanceApplied === false ? 0 : checkIn || income ? entry.amount : -entry.amount;
           const changeLabel = starting ? formatCurrency(entry.balanceAfter!) : change === 0 ? "No change"
             : `${change > 0 ? "+" : "−"}${formatCurrency(Math.abs(change))}`;
@@ -93,18 +95,18 @@ export default function ActivityScreen() {
               style={({ pressed }) => [styles.row, pressed && styles.pressed,
                 focusedId === entry.id && styles.focused]}>
               <View style={styles.mainRow}>
-                <View style={[styles.icon, checkIn ? styles.checkInIcon : income ? styles.incomeIcon : styles.purchaseIcon]}>
-                  <Text accessible={false} style={[styles.symbol, checkIn ? styles.checkInSymbol : income ? styles.incomeText : styles.purchaseText]}>
-                    {checkIn ? "↻" : income ? "+" : "−"}
+                <View style={[styles.icon, transfer ? styles.savingsIcon : checkIn ? styles.checkInIcon : income ? styles.incomeIcon : styles.purchaseIcon]}>
+                  <Text accessible={false} style={[styles.symbol, transfer ? styles.savingsText : checkIn ? styles.checkInSymbol : income ? styles.incomeText : styles.purchaseText]}>
+                    {transfer ? "↗" : checkIn ? "↻" : income ? "+" : "−"}
                   </Text>
                 </View>
                 <View style={styles.rowContent}>
                   <View style={styles.rowHeading}>
                     <Text numberOfLines={1} style={styles.name}>{entry.note || (checkIn ? starting ? "First balance" : "Check-in" : label)}</Text>
-                    <Text style={[styles.change, checkIn ? styles.checkInText : income && styles.incomeText]}>{changeLabel}</Text>
+                    <Text style={[styles.change, transfer ? styles.savingsText : checkIn ? styles.checkInText : income && styles.incomeText]}>{changeLabel}</Text>
                   </View>
                   <View style={styles.rowMeta}>
-                    <Text style={styles.caption}>{time}</Text>
+                    <Text style={styles.caption}>{transfer ? `Savings · ${time}` : time}</Text>
                     {!!balanceTrail && <Text style={styles.trail}>{balanceTrail}</Text>}
                   </View>
                 </View>
@@ -144,6 +146,8 @@ const styles = StyleSheet.create({
   checkInSymbol: { color: activityColors.checkIn, fontSize: 25, lineHeight: 30 },
   checkInText: { color: activityColors.checkIn },
   checkInIcon: { backgroundColor: activityColors.checkInBackground },
+  savingsIcon: { backgroundColor: activityColors.savingsBackground },
+  savingsText: { color: activityColors.savings },
   incomeIcon: { backgroundColor: activityColors.incomeBackground },
   purchaseIcon: { backgroundColor: activityColors.purchaseBackground },
   incomeText: { color: activityColors.income },

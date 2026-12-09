@@ -47,7 +47,6 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
   const [setupDraft, setSetupDraft] = useState<SetupDraft>(() => ({
     balance: balanceUpdatedAt || Number(balance) !== 0 ? balance : "",
     bill: null,
-    savingsGoal: savingsTracker.goal === null ? "" : String(savingsTracker.goal),
     savingsCurrent: String(savingsTracker.current),
   }));
   const [periodError, setPeriodError] = useState("");
@@ -90,7 +89,7 @@ export function TrackingOnboarding({ children }: PropsWithChildren) {
       const bill = draft.bill;
       if (bill) setBillItems(current => [...current, bill]);
       if (supportsSavingsTracker && !draft.keepSavings) {
-        updateSavings(draft.savingsGoal, draft.savingsCurrent);
+        updateSavings(savingsTracker.goal === null ? "" : String(savingsTracker.goal), draft.savingsCurrent);
       }
     }
   }
