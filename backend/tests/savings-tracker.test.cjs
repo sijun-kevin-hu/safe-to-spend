@@ -16,8 +16,19 @@ function fixture({missing=false,storedTracker=tracker,planRow=row,failure=null}=
  const routes={};
  const app={use(){},get(path,...handlers){routes[`GET ${path}`]=handlers.at(-1);},put(path,...handlers){routes[`PUT ${path}`]=handlers.at(-1);},listen(){}};
  const express=()=>app;express.json=()=>()=>{};
- const load=name=> name==='express'?express : name==='./middleware/require-auth'?{requireAuth(){}} : name==='./middleware/cors'?{allowCrossOrigin(){}} : require('../dist/'+name.slice(2));
- new Function('require','exports',fs.readFileSync('dist/server.js','utf8'))(load,{});
+ function load(file) {
+  const output = {};
+  const filename = require('node:path').resolve('dist', file);
+  new Function('require', 'exports', fs.readFileSync(filename, 'utf8'))(name => {
+   if (name === 'express') return express;
+   if (name.endsWith('/middleware/require-auth')) return { requireAuth() {} };
+   if (name.endsWith('/middleware/cors')) return { allowCrossOrigin() {} };
+   if (name.startsWith('./routes/')) return load(name + '.js');
+   return require(require('node:path').resolve(require('node:path').dirname(filename), name));
+  }, output);
+  return output;
+ }
+ load('server.js');
  async function request(method,body,version) {
   const res={locals:{user:{id:'preview'},supabase:client},code:200,status(value){this.code=value;return this;},json(value){this.body=value;}};
   await routes[`${method} /plan`]({body,headers: version ? {"x-plan-version": version} : {}},res);

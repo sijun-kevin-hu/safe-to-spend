@@ -24,8 +24,13 @@ The API runs at `http://localhost:3000` by default.
 
 - `npm run dev` starts the TypeScript development server with automatic reloads.
 - `npm run check` checks TypeScript without producing build files.
+- `npm test` builds the API and runs all backend tests.
 - `npm run build` compiles TypeScript into `dist`.
 - `npm start` runs the compiled production server.
+
+## Code layout
+
+`src/server.ts` configures Express and registers the routes in `src/routes/`. Request validation lives in `src/schemas/`; database compatibility helpers live in `src/lib/`.
 
 ## Endpoints
 

@@ -2,16 +2,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
+const pathUtils = require('node:path');
 function loadApi(path) {
   const source = ts.transpileModule(fs.readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText;
   const output = {};
-  new Function('exports', 'require', source)(output, (name) => name === './plan' ? loadApi('src/lib/plan.ts') : name === './pay-period' ? loadApi('src/lib/pay-period.ts') : name === './bills' ? loadApi('src/lib/bills.ts') : ({
-    supabase: { auth: { getSession: async () => ({ data: {
-      session: { user: { id: 'preview' }, access_token: 'mock' },
-    } }) } },
-  }));
+  new Function('exports', 'require', source)(output, (name) => {
+    if (name !== './supabase') {
+      return loadApi(pathUtils.resolve(pathUtils.dirname(path), name + '.ts'));
+    }
+    return {
+      supabase: { auth: { getSession: async () => ({ data: {
+        session: { user: { id: 'preview' }, access_token: 'mock' },
+      } }) } },
+    };
+  });
   return output;
 }
 
@@ -279,4 +285,97 @@ test('money movement saves require v2 capability and exact receipt/allocation me
   response.supportsMoneyMovements=true;delete response.purchases[0].savingsContributionId;await assert.rejects(requestPlan('preview',plan));
   response={...structuredClone(plan),supportsSavingsTracker:true,supportsMoneyMovements:true,savingsReserved:0};delete response.savingsTracker.contributions[0].activityId;await assert.rejects(requestPlan('preview',plan));
  }finally{global.fetch=originalFetch;}
+});
+
+
+test('plan and profile requests reject a mismatched account before making a network request', async () => {
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async () => { calls++; throw new Error('must not send'); };
+  try {
+    await assert.rejects(requestPlan('another-account'), /Please sign in again/);
+    await assert.rejects(requestProfile('another-account'), /Please sign in again/);
+    assert.equal(calls, 0);
+  } finally { global.fetch = originalFetch; }
+});
+
+test('shared transport preserves resource errors and clears its timeout after every response', async () => {
+  const originalFetch = global.fetch;
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  let scheduled = 0, cleared = 0, status = 500;
+  global.setTimeout = (_callback, delay) => {
+    assert.equal(delay, 15000);
+    return ++scheduled;
+  };
+  global.clearTimeout = () => { cleared++; };
+  global.fetch = async () => ({ ok: false, status });
+  try {
+    await assert.rejects(requestPlan('preview'), /Unable to connect to your plan/);
+    await assert.rejects(requestProfile('preview'), /Unable to load your profile/);
+    await assert.rejects(requestProfile('preview', { displayName: 'Test User', dateOfBirth: '2000-01-01' }), /Unable to save your profile/);
+    status = 401;
+    await assert.rejects(requestPlan('preview'), /Your session expired/);
+    await assert.rejects(requestProfile('preview'), /Your session expired/);
+    global.fetch = async () => ({ ok: true, json: async () => { throw new SyntaxError('invalid JSON'); } });
+    await assert.rejects(requestPlan('preview'), /invalid JSON/);
+    global.fetch = async () => { throw new Error('offline'); };
+    await assert.rejects(requestProfile('preview'), /offline/);
+    assert.equal(scheduled, 7);
+    assert.equal(cleared, scheduled);
+  } finally {
+    global.fetch = originalFetch;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  }
+});
+
+test('shared transport aborts a stalled request and clears the timeout', async () => {
+  const originalFetch = global.fetch;
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  let abort, cleared = false;
+  global.setTimeout = callback => { abort = callback; return 1; };
+  global.clearTimeout = () => { cleared = true; };
+  global.fetch = async (_url, options) => {
+    abort();
+    assert.equal(options.signal.aborted, true);
+    throw new Error('request aborted');
+  };
+  try {
+    await assert.rejects(requestPlan('preview'), /request aborted/);
+    assert.equal(cleared, true);
+  } finally {
+    global.fetch = originalFetch;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  }
+});
+
+const { createPlanInput } = loadApi('src/lib/plan-snapshot.ts');
+test('plan snapshots retain compatibility data while separating API capabilities from editable fields', () => {
+  const loaded = { ...input, supportsMoneyMovements: true, supportsSavingsTracker: true,
+    savingsAmount: 25, savingsPercentage: null, savingsIncomeAmount: 10,
+    incomeSavingsReserved: 15, savingsReserved: 999,
+    savingsTracker: { goal: 500, current: 80, contributions: [] } };
+  const original = structuredClone(loaded);
+  const baseline = createPlanInput(loaded);
+  assert.deepEqual(createPlanInput(loaded, baseline), baseline, 'loading and saving use identical defaults');
+  const updated = createPlanInput(loaded, { balance: 100 });
+  assert.equal(updated.balance, 100);
+  assert.equal(updated.moneyMovementVersion, 2);
+  assert.equal(updated.activityRevision, 0);
+  assert.equal(updated.payPeriod, null);
+  assert.deepEqual(updated.savingsTracker, loaded.savingsTracker);
+  assert.deepEqual(updated.purchases, loaded.purchases);
+  assert.equal(updated.savingsIncomeAmount, 10);
+  assert.equal(updated.incomeSavingsReserved, 15);
+  assert.equal(updated.savingsAmount, 25);
+  assert.equal('supportsMoneyMovements' in updated, false);
+  assert.equal('savingsReserved' in updated, false);
+  assert.deepEqual(loaded, original, 'creating a snapshot never mutates the loaded plan');
+
+  const legacy = createPlanInput({ ...loaded, supportsMoneyMovements: false, supportsSavingsTracker: false });
+  assert.equal('moneyMovementVersion' in legacy, false);
+  assert.equal('savingsTracker' in legacy, false);
 });
