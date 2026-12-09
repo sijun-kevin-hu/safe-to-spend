@@ -56,11 +56,15 @@ Tracking preferences now belong to `profiles`, while balances and purchase histo
 
 This project does not preserve tracking preferences previously stored in `plans`.
 
-Sprint 5 replaces savings allocation with an independent tracker. Apply `../supabase/migrations/20261207020627_independent_savings_tracker.sql` before deploying the updated API, then release the client. The nullable `savings_tracker` JSONB column stores `{ goal: number | null, current: number, contributions: { id, amount, createdAt }[] }`. Existing rows and RLS are unchanged. Goals/current totals and contribution records are validated and returned exactly; manual savings never applies a purchase, transfer, or balance deduction.
+The nullable `savings_tracker` JSONB column (migration `20261207020627_independent_savings_tracker.sql`) retains legacy tracker data. Migration `20261209032715_money_movements.sql` adds a trigger protecting v2 savings contributions, income targets, linked income, and bill/savings activity against stale overwrites. Both migrations are applied; all 12 pre-existing plans were unchanged by the new migration and live checks. Owner RLS is unchanged.
 
-`GET /plan` returns `supportsSavingsTracker` and the tracker, with `savingsReserved: 0`, `supportsIncomeSavings: false`, and `supportsSavingsTasks: false`. Legacy allocation settings, pending reserves, historical income allocations, transfer receipts, and the old derived `savings_goal` column are retained as data. A null tracker derives an initial current total from completed transfers only; reads never persist that derived tracker. Pending reserve amounts and the old `savings_goal` are not treated as saved money or a new target. The client persists the tracker only with an actual plan edit.
+Current `GET /plan` advertises `supportsMoneyMovements: true`. Tracker v2 adds `version: 2`, optional-rule selection (`incomeRule: null | { kind: "percentage" | "fixed", value }`), and `incomeTargets` with income IDs, captured rules/goal limits, and optional dismissal. Contributions may link to a `kind: "savings"` activity and allocations against pending targets. A savings activity reduces balance unless `balanceApplied: false`; that flag corresponds to a contribution recorded as `alreadyReflected: true`. Bill payments use purchase activity with `billId`. Whole-plan validation checks linked amounts, dates, IDs, and balance deltas. The server stores the supplied result without applying money a second time.
 
-When the storage column is available, `PUT /plan` requires `savingsTracker`; older clients receive 409 instead of overwriting the new contract. A missing migration disables tracker writes with 503 and leaves reads available. An older API cannot confirm new tracker saves: the client checks the capability and every goal/current/contribution field. The hosted migration is applied and the production API at commit `cb59e83` is READY. Column visibility through the Data API and authenticated role grants are verified; all 10 existing plans are retained with owner RLS unchanged. A client that loaded before the migration must reload to refresh `supportsSavingsTracker`. Frontend tests (72) and backend tests (29) pass. Current-feature live authenticated writes and physical-device verification remain pending.
+`savingsReserved` is derived from outstanding v2 targets minus their allocated contributions, excluding dismissed targets. It is zero for v1 trackers; legacy settings/reserves remain stored but are not reactivated. Null trackers still derive a starting saved total from completed legacy transfers only, without writing on read. A savings goal/current-total correction has no balance effect.
+
+V2 reads require `X-Plan-Version: 2`. V2 writes require that header plus `moneyMovementVersion: 2` and a complete v2 tracker. Older clients receive 409 before overwriting or displaying a v2 plan. V1 plans remain readable by build 5. CORS permits the version header. The client verifies every persisted movement field and capability before confirming success. Explicit corrections/deletions advance the existing `activityRevision`; identical retries remain valid. Avoid rolling the API back to a pre-v2 version after v2 plans exist.
+
+The production API is READY at deployment `dpl_8vWB6yb6urXV3r83WJYs23tXTnkT`, uploaded from the local backend source based on `bc02332` (the commit alone does not contain this uncommitted change). December 8 live checks in both modes passed bill/savings deductions, percentage/fixed targets, completion/retry, stale/old-client rejection, corrections, already-reflected savings, fresh sign-in/reload, and two-account isolation. Both temporary auth accounts and cascading data were deleted. See `../docs/demo-readiness.md` for client availability and phone rehearsal.
 
 Frontend changes save automatically through `PUT /plan`; the API still validates the whole plan and uses the authenticated user's RLS policy. There is no database migration runner configured, so deploying code alone does not apply the SQL.
 
@@ -75,7 +79,7 @@ node --test tests/plan.test.cjs
 
 The existing `purchases` array holds purchase, income, and balance_check_in activity entries. Purchase/income entries contain a positive `amount`, `id`, ISO `createdAt`, optional `note` (up to 120 characters), and optional `kind` (`purchase` or `income`). New entries include `balanceBefore` and `balanceAfter`. Balance check-ins use `kind: "balance_check_in"`, require before/after balances, and store a signed change in `amount` (including zero). A starting balance has `balanceBefore: null` and `amount: 0`. Validation rejects partial or inconsistent snapshots. Entries without a kind remain legacy purchases.
 
-The client applies each entry once to the working balance and sends the resulting balance and complete history together in `PUT /plan`. The API validates and stores that snapshot without applying amounts again. A balance check-in replaces the working balance while retaining history. Savings is tracked independently; percentage settings no longer affect spending calculations.
+The client applies each entry once to the working balance and sends the resulting balance and complete history together in `PUT /plan`. The API validates and stores that snapshot without applying amounts again. A balance check-in replaces the working balance while retaining history. New savings transfers affect the balance; pending v2 income targets reserve spending money. Legacy percentage settings stay inactive.
 
 Plan responses advertise `supportsIncome: true`. The client prevents income submission against older APIs and checks that saved entry kinds were preserved. This change reuses the existing JSONB column and requires no additional database migration. Deploy the API before the income-aware client, and avoid older API/client versions once income entries exist.
 
@@ -87,13 +91,13 @@ Balance check-in history and before/after snapshots were deployed to production 
 
 Each bill may include `recurrence` with `frequency` (`weekly`, `biweekly`, `monthly`, `yearly`), future `name` and `amount` defaults, `anchorDate`, and `nextDueDate`. Dates are valid local calendar strings (`YYYY-MM-DD`); the next repeat must be after the current due date. One-time bills omit this object. Bill IDs are unique within a plan.
 
-The client reserves one outstanding occurrence per bill. Mark paid removes a one-time bill or replaces a recurring occurrence with the next one and a new ID. Balance and purchase/activity history remain unchanged. Overdue schedules advance a single payment at a time, and monthly/yearly calculations preserve the anchor through shorter months and leap years.
+The client reserves one outstanding occurrence per bill. Mark paid removes a one-time bill or replaces a recurring occurrence with the next one and a new ID. The payment is logged as a purchase and deducted from balance, unless the user explicitly chooses Already reflected. Overdue schedules advance a single payment at a time, and monthly/yearly calculations preserve the anchor through shorter months and leap years.
 
 Editing this bill preserves future defaults. Editing future bills preserves the current payment; amount/name-only changes keep the original anchor. Stopping recurrence retains the current unpaid occurrence. Removing a recurring bill removes the current occurrence and template together.
 
 The API returns `supportsRecurringBills: true`. Recurrence is stored inside the existing `bill_items` JSONB, so no new SQL migration is required. Client save confirmation checks all bill and recurrence fields; deploy this API before enabling recurring setup. Production deployment on November 15, 2026 is READY; health/auth checks pass, and signed-in production persistence/account isolation have been verified.
 
-## Income-based savings
+## Historical income-based savings (superseded by tracker v2)
 
 Apply `../supabase/migrations/20261115164407_income_based_savings.sql` after legacy migrations 001–005. This additive migration is applied and recorded in production. Existing financial values were preserved. Legacy migrations were applied outside Supabase migration history; do not replay the profile-creation migration against the hosted database.
 
@@ -105,7 +109,7 @@ Verification: 47 unit/API tests, frontend/backend TypeScript, backend build, web
 
 Existing Supabase advisor findings remain unchanged: trigger-function execution grants ([linter guidance](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable)) and disabled [leaked-password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection). No authentication settings were changed.
 
-## Savings cards and fixed allocations
+## Historical savings cards and fixed allocations (superseded)
 
 Migration `../supabase/migrations/20261115175430_income_savings_tasks.sql` adds `savings_income_amount`, extends the mutually exclusive strategy constraint, and protects completed transfer receipts against deletion by stale snapshots/older clients. It is applied in production. All six existing plans and their previous columns were preserved byte-for-byte; legacy reserve choices remain readable until the user explicitly chooses an income method. No historical allocations are recalculated.
 

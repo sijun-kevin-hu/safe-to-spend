@@ -21,6 +21,7 @@ export async function requestPlan(
         method: plan ? "PUT" : "GET",
         signal: controller.signal,
         headers: {
+          "X-Plan-Version": "2",
           Authorization: `Bearer ${data.session.access_token}`,
           "Content-Type": "application/json",
         },
@@ -82,6 +83,12 @@ export async function requestPlan(
       (value.savingsTracker !== undefined && !isSavingsTracker(value.savingsTracker))) {
       throw new Error("The server returned invalid savings data.");
     }
+    if (value.savingsTracker?.version === 2 && value.supportsMoneyMovements !== true) {
+      throw new Error("Update the API before using this savings plan.");
+    }
+    if (plan?.savingsTracker?.version === 2 && value.supportsMoneyMovements !== true) {
+      throw new Error("The server did not confirm your bill or savings movement.");
+    }
     if (plan?.savingsTracker && (!value.supportsSavingsTracker || !isSavingsTracker(value.savingsTracker) ||
       !sameSavingsTracker(plan.savingsTracker, value.savingsTracker))) {
       throw new Error("The server did not save your savings. Please update the API.");
@@ -106,7 +113,10 @@ export async function requestPlan(
       !Array.isArray(purchases) || !purchases.every((item: ActivityEntry) =>
         item && typeof item.id === "string" && Number.isFinite(item.amount) &&
         (item.kind === "balance_check_in" || item.amount >= 0.01) &&
-        (item.kind === undefined || ["purchase", "income", "balance_check_in", "savings_transfer"].includes(item.kind)) &&
+        (item.kind === undefined || ["purchase", "income", "balance_check_in", "savings_transfer", "savings"].includes(item.kind)) &&
+        (item.billId === undefined || (item.kind === "purchase" && !item.historyOnly && typeof item.billId === "string" && item.billId.length > 0)) &&
+        ((item.kind === "savings") === (typeof item.savingsContributionId === "string" && item.savingsContributionId.length > 0)) &&
+        (item.balanceApplied === undefined || (item.balanceApplied === false && item.kind === "savings")) &&
         validBalanceDetails(item) &&
         (item.historyOnly === undefined || (typeof item.historyOnly === "boolean" && (!item.historyOnly || ((item.kind === "purchase" || item.kind === "income") && item.balanceBefore === undefined && item.balanceAfter === undefined && item.savingsAllocated === undefined && item.savingsSavedAt === undefined)))) &&
         (item.savingsSavedAt === undefined || (item.kind === "income" && typeof item.savingsSavedAt === "string" && Number.isFinite(Date.parse(item.savingsSavedAt)))) &&
@@ -125,10 +135,12 @@ export async function requestPlan(
         const sent = plan.purchases[index];
         return item.historyOnly !== sent.historyOnly || item.id !== sent.id || item.amount !== sent.amount || item.createdAt !== sent.createdAt ||
           (item.note ?? "") !== (sent.note ?? "") || (item.kind ?? "purchase") !== (sent.kind ?? "purchase") ||
+          item.billId !== sent.billId || item.savingsContributionId !== sent.savingsContributionId || item.balanceApplied !== sent.balanceApplied ||
           item.balanceBefore !== sent.balanceBefore || item.balanceAfter !== sent.balanceAfter || item.savingsAllocated !== sent.savingsAllocated || item.savingsSavedAt !== sent.savingsSavedAt || item.savingsSourceId !== sent.savingsSourceId;
       }))
     )) throw new Error("The server did not save your balance or transactions. Please update the API.");
     return {
+      supportsMoneyMovements: value.supportsMoneyMovements === true,
       ...(value.savingsTracker !== undefined ? { savingsTracker: value.savingsTracker } : {}),
       supportsSavingsTracker: value.supportsSavingsTracker === true,
       payPeriod, supportsPayPeriod: value.supportsPayPeriod === true,
@@ -159,10 +171,11 @@ export async function requestPlan(
 
 function validBalanceDetails(item: ActivityEntry) {
   const checkIn = item.kind === "balance_check_in";
+  if (item.kind === "savings" && (item.balanceBefore == null || item.balanceAfter === undefined)) return false;
   if (item.balanceBefore === undefined && item.balanceAfter === undefined) return !checkIn;
   if (!Number.isFinite(item.balanceAfter)) return false;
   if (item.balanceBefore === null) return checkIn && item.amount === 0;
   if (!Number.isFinite(item.balanceBefore)) return false;
   const change = Math.round((item.balanceAfter! - item.balanceBefore!) * 100) / 100;
-  return change === (checkIn || item.kind === "income" ? item.amount : -item.amount);
+  return change === (item.balanceApplied === false ? 0 : checkIn || item.kind === "income" ? item.amount : -item.amount);
 }

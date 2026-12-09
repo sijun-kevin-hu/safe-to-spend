@@ -5,7 +5,7 @@ import type { RequestHandler } from "express";
 export const allowCrossOrigin: RequestHandler = (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Plan-Version");
 
   if (req.method === "OPTIONS") {
     res.sendStatus(204);

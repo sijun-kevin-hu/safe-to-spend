@@ -266,3 +266,17 @@ test('savings save confirmation preserves goals and contributions, rejecting dis
   await assert.rejects(requestPlan('preview'),/invalid savings data/);
  } finally {global.fetch=originalFetch;}
 });
+
+test('money movement saves require v2 capability and exact receipt/allocation metadata', async () => {
+ const originalFetch=global.fetch;
+ const time='2026-12-08T12:00:00.000Z';
+ const plan={...input,moneyMovementVersion:2,balance:90,purchases:[{id:'saved',kind:'savings',amount:10,createdAt:time,balanceBefore:100,balanceAfter:90,savingsContributionId:'contribution'}],savingsTracker:{version:2,goal:500,current:10,incomeRule:null,incomeTargets:[],contributions:[{id:'contribution',activityId:'saved',amount:10,createdAt:time,alreadyReflected:false,allocations:[]}]}};
+ let response={...structuredClone(plan),supportsSavingsTracker:true,supportsMoneyMovements:true,savingsReserved:0};
+ global.fetch=async(_url,options)=>{assert.equal(options.headers['X-Plan-Version'],'2');return{ok:true,json:async()=>response};};
+ try{
+  assert.equal((await requestPlan('preview',plan)).balance,90);
+  response.supportsMoneyMovements=false;await assert.rejects(requestPlan('preview',plan));
+  response.supportsMoneyMovements=true;delete response.purchases[0].savingsContributionId;await assert.rejects(requestPlan('preview',plan));
+  response={...structuredClone(plan),supportsSavingsTracker:true,supportsMoneyMovements:true,savingsReserved:0};delete response.savingsTracker.contributions[0].activityId;await assert.rejects(requestPlan('preview',plan));
+ }finally{global.fetch=originalFetch;}
+});

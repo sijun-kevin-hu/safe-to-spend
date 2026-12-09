@@ -75,10 +75,10 @@ export default function ActivityScreen() {
         {group.entries.map((entry, index) => {
           const checkIn = entry.kind === "balance_check_in";
           const income = entry.kind === "income";
-          const transfer = entry.kind === "savings_transfer";
+          const transfer = entry.kind === "savings_transfer" || entry.kind === "savings";
           const starting = checkIn && entry.balanceBefore === null;
           const label = transfer ? "Moved to savings" : checkIn ? (starting ? "Starting balance" : "Balance check-in") : income ? "Income" : "Purchase";
-          const change = checkIn || income ? entry.amount : -entry.amount;
+          const change = entry.balanceApplied === false ? 0 : checkIn || income ? entry.amount : -entry.amount;
           const changeLabel = starting ? formatCurrency(entry.balanceAfter!) : change === 0 ? "No change"
             : `${change > 0 ? "+" : "−"}${formatCurrency(Math.abs(change))}`;
           const time = entry.historyOnly ? "Imported CSV" : new Date(entry.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

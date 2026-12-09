@@ -1,7 +1,7 @@
 import type { ActivityEntry, TrackingState } from "./plan";
 
 const cents = (value: number) => Math.round(value * 100) / 100;
-const change = (entry: ActivityEntry) => entry.kind === "income" ? entry.amount : -entry.amount;
+const change = (entry: ActivityEntry) => entry.balanceApplied === false ? 0 : entry.kind === "income" ? entry.amount : -entry.amount;
 const pending = (entries: ActivityEntry[]) => entries.reduce((sum, entry) =>
   sum + (entry.kind === "income" && !entry.savingsSavedAt ? entry.savingsAllocated ?? 0 : 0), 0);
 

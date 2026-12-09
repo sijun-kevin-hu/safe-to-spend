@@ -17,17 +17,21 @@ const initial = {
   payPeriod: null, activityRevision: 0, savingsAmount: null, savingsPercentage: null,
   savingsIncomePercentage: null, savingsIncomeAmount: null, incomeSavingsReserved: 0,
   savingsReserved: 0, savingsTracker: { goal: null, current: 0, contributions: [] },
-  supportsPayPeriod: true, supportsIrregularPeriods: true, supportsIncome: true,
+  supportsMoneyMovements: true, supportsPayPeriod: true, supportsIrregularPeriods: true, supportsIncome: true,
   supportsRecurringBills: true, supportsSavingsTracker: true, supportsActivityEditing: true,
 };
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
 const heading = (page, name) => page.getByRole('heading', { name, exact: true }).waitFor();
 
-async function fixture(browser, overrides = {}, failSave = false) {
+async function fixture(browser, overrides = {}, failSave = false, options = {}) {
   let stored = { ...initial, ...overrides }, allowSave = !failSave;
+  let confirmedSaves = 0;
+  let profile = options.profile === undefined ? { displayName: 'Synthetic Tester', dateOfBirth: '2000-01-01' } : options.profile;
+  let allowProfileSave = !options.failProfileSave;
   const writes = [], errors = [];
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await context.addInitScript(key => {
+  await context.addInitScript(({ key, signedOut }) => {
+    if (signedOut) return;
     const id = '00000000-0000-4000-8000-000000000001', exp = Math.floor(Date.now() / 1000) + 86400;
     const token = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })) + '.' +
       btoa(JSON.stringify({ sub: id, role: 'authenticated', exp })) + '.synthetic-signature';
@@ -35,7 +39,7 @@ async function fixture(browser, overrides = {}, failSave = false) {
       token_type: 'bearer', expires_at: exp, expires_in: 86400,
       user: { id, email: 'synthetic@example.invalid', aud: 'authenticated', role: 'authenticated',
         app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } }));
-  }, storageKey);
+  }, { key: storageKey, signedOut: options.signedOut });
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     if (url.origin === new URL(baseUrl).origin) return route.continue();
@@ -43,24 +47,46 @@ async function fixture(browser, overrides = {}, failSave = false) {
       'access-control-allow-methods': 'GET,PUT,POST,OPTIONS', 'content-type': 'application/json' };
     const json = (body, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(body) });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.pathname === '/profile') return json({ displayName: 'Synthetic Tester', dateOfBirth: '2000-01-01' });
+    if (url.pathname === '/auth/v1/token') {
+      if (options.authFailures > 0) { options.authFailures--; return json({ message: 'Invalid login credentials', error_code: 'invalid_credentials' }, 400); }
+      const id = '00000000-0000-4000-8000-000000000001', exp = Math.floor(Date.now() / 1000) + 86400;
+      const token = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url') + '.' +
+        Buffer.from(JSON.stringify({ sub: id, role: 'authenticated', exp })).toString('base64url') + '.synthetic-signature';
+      return json({ access_token: token, refresh_token: 'synthetic', token_type: 'bearer', expires_in: 86400,
+        user: { id, email: 'synthetic@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } });
+    }
+    if (url.pathname === '/profile') {
+      if (req.method() === 'PUT') {
+        if (!allowProfileSave) return json({ error: 'Unable to save profile.' }, 500);
+        profile = req.postDataJSON();
+      }
+      return json(profile);
+    }
     if (url.pathname === '/plan') {
       if (req.method() === 'PUT') {
         const sent = req.postDataJSON(); writes.push(sent);
         if (!allowSave) return json({ error: 'Unable to save plan.' }, 500);
-        stored = { ...stored, ...sent };
+        stored = { ...stored, ...(options.validatePlan ? options.validatePlan(sent) : sent) };
+        confirmedSaves++;
+      } else if (options.failLoads > 0) {
+        options.failLoads--;
+        return json({ error: 'Unable to load plan.' }, 500);
       }
       return json(stored);
     }
+    if (url.pathname === '/auth/v1/logout') return json({});
     return route.abort();
   });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(baseUrl);
-  return { page, context, writes, errors, stored: () => stored, recover: () => { allowSave = true; } };
+  return { page, context, writes, errors, stored: () => stored,
+    confirmedSaves: () => confirmedSaves,
+    profile: () => profile, recoverProfile: () => { allowProfileSave = true; },
+    failSave: () => { allowSave = false; }, recover: () => { allowSave = true; } };
 }
 
-(async () => {
+async function main() {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   try {
     for (const mode of ['purchases', 'balance']) {
@@ -134,4 +160,7 @@ async function fixture(browser, overrides = {}, failSave = false) {
       console.log('PASS replay/skip: irregular period, history, bills, balance and legacy savings preserved');
     } finally { await f.context.close(); }
   } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+}
+
+module.exports = { fixture, initial };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

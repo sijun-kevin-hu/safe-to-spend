@@ -13,7 +13,7 @@ app.use(allowCrossOrigin);
 app.use(express.json({ limit: "1mb" }));
 const port = Number(process.env.PORT) || 3000;
 
-type PlanResponse = (Plan & { supportsSavingsTracker: boolean; supportsIncome: true; supportsRecurringBills: true; supportsIncomeSavings: boolean; supportsSavingsTasks: boolean; supportsActivityEditing: boolean; supportsCsvImport: boolean; supportsPayPeriod: true, supportsIrregularPeriods: true }) | { error: string };
+type PlanResponse = (Plan & { supportsMoneyMovements: true; supportsSavingsTracker: boolean; supportsIncome: true; supportsRecurringBills: true; supportsIncomeSavings: boolean; supportsSavingsTasks: boolean; supportsActivityEditing: boolean; supportsCsvImport: boolean; supportsPayPeriod: true, supportsIrregularPeriods: true }) | { error: string };
 type AuthResponse = { id: string; email: string | null } | { error: string };
 type ProfileResponse = Profile | null | { error: string };
 
@@ -90,7 +90,7 @@ app.put<{}, ProfileResponse, unknown>("/profile", requireAuth, async (req, res) 
   res.json(result.data);
 });
 
-app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
+app.get<{}, PlanResponse>("/plan", requireAuth, async (req, res) => {
   const user = res.locals.user;
   const userSupabase = res.locals.supabase;
   const [planResult, profileResult, incomeSavings, savingsTracker] = await Promise.all([
@@ -119,10 +119,14 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
     return;
   }
 
+  if (savingsTracker.tracker?.version === 2 && req.headers?.["x-plan-version"] !== "2") {
+    res.status(409).json({ error: "Update the app to use your bill payments and savings plan." }); return;
+  }
   const trackingPreference = profileResult.data?.tracking_preference ?? null;
 
   if (planResult.data === null) {
     res.json({
+      supportsMoneyMovements: true,
       payPeriod: null,
       supportsPayPeriod: true,
       supportsIrregularPeriods: true,
@@ -179,7 +183,7 @@ app.get<{}, PlanResponse>("/plan", requireAuth, async (_req, res) => {
     return;
   }
 
-  res.json({ ...result.data, supportsIncome: true, supportsRecurringBills: true, supportsSavingsTracker: savingsTracker.supported, supportsIncomeSavings: false, supportsSavingsTasks: false, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
+  res.json({ ...result.data, supportsMoneyMovements: true, supportsIncome: true, supportsRecurringBills: true, supportsSavingsTracker: savingsTracker.supported, supportsIncomeSavings: false, supportsSavingsTasks: false, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
 });
 
 app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
@@ -203,6 +207,10 @@ app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
     readIncomeSavings(userSupabase, user.id), readSavingsTracker(userSupabase, user.id),
   ]);
   if (savingsTracker.error) { res.status(500).json({ error: "Unable to verify savings." }); return; }
+  if ((savingsTracker.tracker?.version === 2 || result.data.savingsTracker?.version === 2) &&
+    (req.headers?.["x-plan-version"] !== "2" || result.data.moneyMovementVersion !== 2 || result.data.savingsTracker?.version !== 2)) {
+    res.status(409).json({ error: "Update the app to preserve your bill payments and savings plan." }); return;
+  }
   if (savingsTracker.supported && !result.data.savingsTracker) {
     res.status(409).json({ error: "Update the app to use independent savings tracking." }); return;
   }
@@ -286,7 +294,7 @@ app.put<{}, PlanResponse, unknown>("/plan", requireAuth, async (req, res) => {
     }
   }
 
-  res.json({ ...savedPlan, supportsIncome: true, supportsRecurringBills: true, supportsSavingsTracker: savingsTracker.supported, supportsIncomeSavings: false, supportsSavingsTasks: false, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
+  res.json({ ...savedPlan, supportsMoneyMovements: true, supportsIncome: true, supportsRecurringBills: true, supportsSavingsTracker: savingsTracker.supported, supportsIncomeSavings: false, supportsSavingsTasks: false, supportsActivityEditing: true, supportsCsvImport: true, supportsPayPeriod: true, supportsIrregularPeriods: true });
 });
 
 app.listen(port, () => {

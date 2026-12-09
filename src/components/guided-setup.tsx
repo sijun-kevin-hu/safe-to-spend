@@ -59,7 +59,7 @@ export function GuidedSetup({ draft, onChange, onBack, onFinish,
     <Text style={ui.label}>{step === "balance" ? "Your starting point" : "Optional · Change anytime in Plan"}</Text>
     {step === "balance" && <>
       <Text accessibilityRole="header" style={ui.title}>What’s your balance?</Text>
-      <Text style={ui.body}>Use the money available in your bank account.</Text>
+      <Text style={ui.body}>Use your spending-account balance, excluding money already in savings.</Text>
       <View style={ui.card}>
         <Text style={ui.label}>Current balance</Text>
         <CurrencyInput accessibilityLabel="Starting balance" value={draft.balance} error={!!error}
@@ -98,7 +98,7 @@ export function GuidedSetup({ draft, onChange, onBack, onFinish,
     </>)}
     {step === "savings" && <>
       <Text accessibilityRole="header" style={ui.title}>A savings goal?</Text>
-      <Text style={ui.body}>Track savings separately from your spending budget.</Text>
+      <Text style={ui.body}>Enter money already saved outside your spending balance. You can add new savings and choose an income savings target in Plan.</Text>
       <View style={ui.card}>
         <Text style={ui.label}>Savings goal (optional)</Text>
         <CurrencyInput accessibilityLabel="Savings goal" value={draft.savingsGoal} error={!!error}

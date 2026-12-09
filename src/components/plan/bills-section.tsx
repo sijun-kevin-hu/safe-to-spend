@@ -3,10 +3,11 @@ import { AppButton } from "@/components/app-button";
 import { CurrencyInput } from "@/components/currency-input";
 import { palette, ui } from "@/constants/design";
 import { usePlan } from "@/context/plan-context";
-import { billRepeats, isValidBill, markBillPaid, nextBillDate, setBillRepeat, updateBillTemplate, type BillRepeat } from "@/lib/bills";
+import { billRepeats, isValidBill, nextBillDate, setBillRepeat, updateBillTemplate, type BillRepeat } from "@/lib/bills";
 import { formatCurrency, formatBillDate, toDateOnly } from "@/lib/format";
 import type { Bill } from "@/types/bill";
-import { useRef, useState } from "react";
+import { SaveStatus } from "@/components/plan/save-status";
+import { useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 type Editor = { mode: "add" | "current" | "future"; bill?: Bill };
@@ -15,10 +16,21 @@ const repeatLabel = (value: BillRepeat) => billRepeats.find((option) => option.v
 const localDate = (value: string) => { const [y, m, d] = value.split("-").map(Number); return new Date(y, m - 1, d); };
 
 export function BillsSection() {
-  const { billItems, setBillItems, saveState, supportsRecurringBills, billReminder, payPeriod } = usePlan();
+  const { billItems, setBillItems, saveState, supportsRecurringBills, billReminder, payPeriod, payBill, supportsMoneyMovements } = usePlan();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [managedId, setManagedId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
+  const [payingId, setPayingId] = useState<string | null>(null);
+  const [pendingPayment, setPendingPayment] = useState("");
+  const paymentStarted = useRef(false);
+  const submittedPayment = useRef(false);
+  useEffect(() => {
+    if (!pendingPayment) return;
+    if (saveState !== "saved") paymentStarted.current = true;
+    else if (paymentStarted.current) {
+      setNotice(pendingPayment); setPendingPayment(""); paymentStarted.current = false; submittedPayment.current = false;
+    }
+  }, [saveState, pendingPayment]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const ready = saveState === "saved";
@@ -29,18 +41,14 @@ export function BillsSection() {
     Keyboard.dismiss(); setNotice(""); setError(""); setEditor(value);
   }
 
-  function pay(bill: Bill) {
-    if (!ready) return;
-    // Validate advancement before entering React's state updater.
+  function pay(bill: Bill, alreadyReflected: boolean) {
+    if (!ready || submittedPayment.current) return;
     try {
-      if (bill.recurrence) nextBillDate(bill.recurrence.nextDueDate, bill.recurrence.frequency, bill.recurrence.anchorDate);
-    } catch {
-      setError("Update this bill’s future schedule before marking it paid."); return;
-    }
-    const nextId = makeId();
-    setBillItems((current) => markBillPaid(current, bill.id, nextId));
-    setManagedId(null); setRemoveId(null); setError("");
-    setNotice(bill.recurrence ? `Marked paid. Next payment: ${formatBillDate(bill.recurrence.nextDueDate)}.` : "Marked paid. Bill removed from upcoming bills.");
+      payBill(bill.id, alreadyReflected);
+      submittedPayment.current = true;
+      setPendingPayment(bill.recurrence ? `Payment saved. Next payment: ${formatBillDate(bill.recurrence.nextDueDate)}.` : "Payment saved. Bill removed from upcoming bills.");
+      setPayingId(null); setManagedId(null); setRemoveId(null); setError(""); setNotice("");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to record payment."); }
   }
 
   if (editor) return <BillEditor key={`${editor.mode}-${editor.bill?.id ?? "new"}`} editor={editor}
@@ -58,8 +66,8 @@ export function BillsSection() {
       <Text style={ui.label}>Set aside for bills</Text>
       <Text style={styles.total}>{formatCurrency(billsTotal)}</Text>
       <Text style={ui.body}>{payPeriod?.frequency === "irregular"
-        ? "Reserves overdue bills and repeat payments through your planning end date. Marking paid won’t change your balance."
-        : "Reserves overdue bills and repeated payments due before your next payday. Marking paid won’t change your balance."}</Text>
+        ? "Reserves overdue bills and repeat payments through your planning end date. Recording a payment subtracts from your balance and releases its bill reserve."
+        : "Reserves overdue bills and repeated payments due before your next payday. Recording a payment subtracts from your balance and releases its bill reserve."}</Text>
     </View>
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.sectionTitle}>Bill reminders</Text>
@@ -76,6 +84,8 @@ export function BillsSection() {
           disabled={billReminder.busy} onPress={billReminder.retry} />}
       </> : <Text style={ui.body}>Get bill reminders in the mobile app.</Text>}
     </View>
+    {pendingPayment && <SaveStatus />}
+    {!supportsMoneyMovements && <Text style={ui.body}>Update the app and API to record bill payments.</Text>}
     {!!notice && <Text accessibilityLiveRegion="polite" style={ui.body}>{notice}</Text>}
     {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
     {billItems.length === 0 && <View style={ui.card}>
@@ -94,11 +104,17 @@ export function BillsSection() {
         {bill.recurrence && <Text style={styles.repeat}>↻ {repeatLabel(bill.recurrence.frequency)}</Text>}
       </View>
       <View style={styles.actions}>
-        <View style={styles.action}><AppButton title="Mark paid" variant="secondary" disabled={!ready}
-          onPress={() => pay(bill)} /></View>
+        <View style={styles.action}><AppButton title="Mark paid" variant="secondary" disabled={!ready || !supportsMoneyMovements || !!pendingPayment}
+          onPress={() => { setPayingId(bill.id); setError(""); }} /></View>
         <AppButton title={managedId === bill.id ? "Done" : "Manage"} variant="text"
           onPress={() => { setManagedId(managedId === bill.id ? null : bill.id); setRemoveId(null); }} />
       </View>
+      {payingId === bill.id && <View style={styles.management}>
+        <Text style={ui.body}>Record this {formatCurrency(bill.amount)} payment? If you already logged it as a purchase or checked your balance after paying, choose “Already reflected” to avoid subtracting it twice.</Text>
+        <AppButton title="Pay and subtract from balance" disabled={!ready} onPress={() => pay(bill, false)} />
+        <AppButton title="Already reflected in my balance" variant="secondary" disabled={!ready} onPress={() => pay(bill, true)} />
+        <AppButton title="Cancel payment" variant="text" onPress={() => setPayingId(null)} />
+      </View>}
       {managedId === bill.id && <View style={styles.management}>
         {bill.recurrence && <Text style={ui.body}>Next after payment: {formatBillDate(bill.recurrence.nextDueDate)} · {formatCurrency(bill.recurrence.amount)}</Text>}
         <AppButton title="Edit this bill" variant="text" disabled={!ready} onPress={() => openEditor({ mode: "current", bill })} />

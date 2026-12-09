@@ -5,13 +5,16 @@ export type TransactionKind = "purchase" | "income";
 export type ActivityEntry = {
   id: string; amount: number; createdAt: string; note?: string;
   // Entries saved before income logging have no kind and remain purchases.
-  kind?: TransactionKind | "balance_check_in" | "savings_transfer";
+  kind?: TransactionKind | "balance_check_in" | "savings_transfer" | "savings";
   balanceBefore?: number | null;
   balanceAfter?: number;
   savingsAllocated?: number;
   savingsSavedAt?: string;
   savingsSourceId?: string;
   historyOnly?: boolean;
+  billId?: string;
+  savingsContributionId?: string;
+  balanceApplied?: false;
 };
 export type Transaction = Omit<ActivityEntry, "kind"> & { kind?: TransactionKind };
 export type TrackingState = {
@@ -56,10 +59,22 @@ export function recordPurchase(state: TrackingState, purchase: Omit<Transaction,
   return recordTransaction(state, purchase);
 }
 
-export type SavingsContribution = { id: string; amount: number; createdAt: string };
-export type SavingsTracker = { goal: number | null; current: number; contributions: SavingsContribution[] };
+export type IncomeSavingsRule = { kind: "percentage" | "fixed"; value: number };
+export type IncomeSavingsTarget = {
+  id: string; incomeId: string; amount: number; createdAt: string;
+  rule: IncomeSavingsRule; limit?: number; dismissed?: boolean;
+};
+export type SavingsContribution = {
+  id: string; amount: number; createdAt: string; activityId?: string;
+  alreadyReflected?: boolean; allocations?: { targetId: string; amount: number }[];
+};
+export type SavingsTracker = {
+  goal: number | null; current: number; contributions: SavingsContribution[];
+  version?: 2; incomeRule?: IncomeSavingsRule | null; incomeTargets?: IncomeSavingsTarget[];
+};
 
 export type PlanInput = {
+  moneyMovementVersion?: 2;
   savingsTracker?: SavingsTracker;
   activityRevision?: number;
   payPeriod?: import("./pay-period").PayPeriod | null;
@@ -76,6 +91,7 @@ export type PlanInput = {
 };
 
 export type StoredPlan = PlanInput & {
+  supportsMoneyMovements?: boolean;
   supportsSavingsTracker?: boolean;
   supportsActivityEditing?: boolean;
   supportsCsvImport?: boolean;
@@ -125,17 +141,33 @@ export function isSavingsTracker(value: unknown): value is SavingsTracker {
   if (!value || typeof value !== "object") return false;
   const tracker = value as SavingsTracker;
   const validMoney = (amount: number) => Number.isFinite(amount) && amount >= 0 && amount <= 1e12;
+  const validId = (id: unknown) => typeof id === "string" && id.length > 0 && id.length <= 100;
+  const rule = (r: IncomeSavingsRule) => r && ["percentage", "fixed"].includes(r.kind) &&
+    Number.isFinite(r.value) && r.value > 0 && r.value <= (r.kind === "percentage" ? 100 : 1e12);
+  if (tracker.version !== undefined && tracker.version !== 2) return false;
+  if (tracker.version === 2 && (
+    !(tracker.incomeRule === null || rule(tracker.incomeRule!)) || !Array.isArray(tracker.incomeTargets) ||
+    !tracker.incomeTargets.every(t => t && validId(t.id) && validId(t.incomeId) && rule(t.rule) &&
+      validMoney(t.amount) && t.amount >= 0.01 && Number.isFinite(Date.parse(t.createdAt)) &&
+      (t.limit === undefined || validMoney(t.limit)) && (t.dismissed === undefined || typeof t.dismissed === "boolean")) ||
+    new Set(tracker.incomeTargets.map(t => t.id)).size !== tracker.incomeTargets.length ||
+    new Set(tracker.incomeTargets.map(t => t.incomeId)).size !== tracker.incomeTargets.length
+  )) return false;
   return (tracker.goal === null || validMoney(tracker.goal)) && validMoney(tracker.current) &&
     Array.isArray(tracker.contributions) && tracker.contributions.every(entry => entry &&
       typeof entry.id === "string" && entry.id.length > 0 && entry.id.length <= 100 &&
       validMoney(entry.amount) && entry.amount >= 0.01 && typeof entry.createdAt === "string" &&
-      Number.isFinite(Date.parse(entry.createdAt))) &&
+      Number.isFinite(Date.parse(entry.createdAt)) &&
+      (entry.activityId === undefined || validId(entry.activityId)) &&
+      (entry.alreadyReflected === undefined || typeof entry.alreadyReflected === "boolean") &&
+      (entry.allocations === undefined || (Array.isArray(entry.allocations) && entry.allocations.every(a =>
+        validId(a.targetId) && validMoney(a.amount) && a.amount >= 0.01) &&
+        new Set(entry.allocations.map(a => a.targetId)).size === entry.allocations.length &&
+        Math.round(entry.allocations.reduce((s, a) => s + a.amount, 0) * 100) <= Math.round(entry.amount * 100)))) &&
     new Set(tracker.contributions.map(entry => entry.id)).size === tracker.contributions.length;
 }
 export function sameSavingsTracker(a: SavingsTracker, b: SavingsTracker) {
-  return a.goal === b.goal && a.current === b.current && a.contributions.length === b.contributions.length &&
-    a.contributions.every((entry, index) => {
-      const other = b.contributions[index];
-      return entry.id === other.id && entry.amount === other.amount && entry.createdAt === other.createdAt;
-    });
+  const key = (v: unknown) => JSON.stringify(v, (_k, x) => x && typeof x === "object" && !Array.isArray(x)
+    ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x);
+  return key(a) === key(b);
 }

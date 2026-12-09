@@ -227,3 +227,17 @@ test('independent savings preserve goals and contributions without affecting bal
   {...savingsTracker,contributions:[{...savingsTracker.contributions[0],amount:0}]},
  ]) assert.equal(planSchema.safeParse({...base,savingsTracker:invalid}).success,false);
 });
+
+test('money movements require matching savings receipts and valid income target snapshots',()=>{
+ const time='2026-12-08T12:00:00.000Z';
+ const income={id:'income',kind:'income',amount:100,createdAt:time,balanceBefore:1000,balanceAfter:1100};
+ const savings={id:'saved',kind:'savings',savingsContributionId:'contribution',amount:10,createdAt:time,balanceBefore:1100,balanceAfter:1090};
+ const tracker={version:2,goal:500,current:60,incomeRule:{kind:'fixed',value:10},incomeTargets:[{id:'target',incomeId:'income',amount:10,createdAt:time,rule:{kind:'fixed',value:10}}],contributions:[{id:'contribution',activityId:'saved',amount:10,createdAt:time,alreadyReflected:false,allocations:[{targetId:'target',amount:10}]}]};
+ const plan={...base,moneyMovementVersion:2,balance:1090,purchases:[savings,income],savingsTracker:tracker};
+ assert.equal(planSchema.parse(plan).savingsReserved,0);
+ for(const mutate of [p=>p.savingsTracker.contributions[0].amount=9,p=>p.purchases[0].balanceAfter=1100,p=>p.savingsTracker.incomeTargets[0].amount=11,p=>p.savingsTracker.contributions[0].allocations[0].targetId='missing',p=>p.savingsTracker.version=undefined]){
+  const bad=structuredClone(plan);mutate(bad);assert.equal(planSchema.safeParse(bad).success,false);
+ }
+ const reflected=structuredClone(plan);reflected.purchases[0].balanceApplied=false;reflected.purchases[0].balanceAfter=1100;reflected.savingsTracker.contributions[0].alreadyReflected=true;
+ assert.equal(planSchema.safeParse(reflected).success,true);
+});

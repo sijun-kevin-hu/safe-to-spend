@@ -15,7 +15,7 @@ export function ActivityDetail({ entry, onClose, onSaved }: {
   const { balance, saveState,  supportsActivityEditing, previewActivity, changeActivity } = usePlan();
   const insets = useSafeAreaInsets();
   const checkIn = entry.kind === "balance_check_in";
-  const transfer = entry.kind === "savings_transfer";
+  const transfer = entry.kind === "savings_transfer" || entry.kind === "savings";
   const income = entry.kind === "income";
   const title = checkIn ? (entry.balanceBefore === null ? "Starting balance" : "Balance check-in")
     : transfer ? "Moved to savings" : income ? "Income" : "Purchase";
@@ -83,8 +83,10 @@ export function ActivityDetail({ entry, onClose, onSaved }: {
                 maxLength={120} editable={!busy} style={ui.input} placeholder="Add a description"
                 placeholderTextColor={palette.muted} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} />
             </View>
-            {transfer && <Text style={ui.body}>Corrects the recorded savings amount and its linked income. No money is moved between accounts.</Text>}
+            {transfer && <Text style={ui.body}>Corrects the recorded savings amount and saved total. No money is moved between accounts.</Text>}
           </>}
+          {entry.billId && <Text style={ui.body}>This corrects the payment record only. If you still owe this bill, add it again in Plan.</Text>}
+          {entry.balanceApplied === false && <Text style={ui.body}>This savings transfer was already reflected in your balance. Only the saved total changes.</Text>}
           {entry.historyOnly && !deleting && <Text style={ui.body}>Imported history. Editing this record updates your activity and monthly totals; your current balance and savings stay unchanged.</Text>}
           {!deleting && entry.balanceAfter !== undefined && <Text style={styles.caption}>
             Recorded balance: {entry.balanceBefore == null ? "Not set" : formatCurrency(entry.balanceBefore)} → {formatCurrency(entry.balanceAfter)}

@@ -1,3 +1,4 @@
+import { SavingsToSetAside } from "@/components/home/savings-to-set-aside";
 import { SpendingRoom } from "@/components/home/spending-room";
 import { Snackbar } from "@/components/snackbar";
 import { AppButton } from "@/components/app-button";
@@ -84,7 +85,8 @@ export function ActivityContent({ compact = false, onSaved }: {
     }
     submitted.current = true;
     Keyboard.dismiss();
-    addTransaction(kind, value, note);
+    try { addTransaction(kind, value, note); }
+    catch (cause) { submitted.current = false; setError(cause instanceof Error ? cause.message : "Unable to record activity."); return; }
     setNotice("");
     setPendingConfirmation(`${entryName} logged · ${formatCurrency(value)}`);
     setAmount("");
@@ -95,6 +97,7 @@ export function ActivityContent({ compact = false, onSaved }: {
   return <>
     {!compact && <>
       <SpendingRoom />
+      <SavingsToSetAside />
       <View style={styles.monthSummary}>
         <View style={styles.monthDescription}>
           <Text style={styles.monthLabel}>Spent this month</Text>
@@ -105,7 +108,7 @@ export function ActivityContent({ compact = false, onSaved }: {
     </>}
     {!balanceUpdatedAt || settingBalance ? <View style={ui.card}>
       <Text style={ui.sectionTitle}>Start with your balance</Text>
-      <Text style={ui.body}>Set your current balance once. Purchases subtract from it; income adds to it.</Text>
+      <Text style={ui.body}>Enter your spending-account balance, excluding money already in savings. Purchases and savings transfers subtract from it; income adds to it.</Text>
       <Text style={ui.label}>Starting balance</Text>
       <CurrencyInput accessibilityLabel="Starting balance" value={startingBalance} error={!!error}
         editable={!pendingConfirmation}

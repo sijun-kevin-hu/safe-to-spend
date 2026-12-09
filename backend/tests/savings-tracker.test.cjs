@@ -18,9 +18,9 @@ function fixture({missing=false,storedTracker=tracker,planRow=row,failure=null}=
  const express=()=>app;express.json=()=>()=>{};
  const load=name=> name==='express'?express : name==='./middleware/require-auth'?{requireAuth(){}} : name==='./middleware/cors'?{allowCrossOrigin(){}} : require('../dist/'+name.slice(2));
  new Function('require','exports',fs.readFileSync('dist/server.js','utf8'))(load,{});
- async function request(method,body) {
+ async function request(method,body,version) {
   const res={locals:{user:{id:'preview'},supabase:client},code:200,status(value){this.code=value;return this;},json(value){this.body=value;}};
-  await routes[`${method} /plan`]({body},res);
+  await routes[`${method} /plan`]({body,headers: version ? {"x-plan-version": version} : {}},res);
   return res;
  }
  return {client,writes,request};
@@ -68,4 +68,23 @@ test('old clients cannot overwrite a tracker; missing storage cannot silently di
  const sent=input();delete sent.savingsTracker;
  const f=fixture();assert.equal((await f.request('PUT',sent)).code,409);assert.deepEqual(f.writes,[]);
  const old=fixture({missing:true});assert.equal((await old.request('PUT',input())).code,503);assert.deepEqual(old.writes,[]);
+});
+
+const movementTracker = {version:2,goal:500,current:50,contributions:[],incomeRule:{kind:'percentage',value:10},incomeTargets:[{id:'target',incomeId:'income',amount:10,createdAt:time,rule:{kind:'percentage',value:10},limit:450}]};
+const movementRow = {...row,balance:1100,purchases:[{id:'income',kind:'income',amount:100,createdAt:time,balanceBefore:1000,balanceAfter:1100}]};
+test('v2 plans require capable clients and derive pending savings on GET without changing stored money',async()=>{
+ const f=fixture({storedTracker:movementTracker,planRow:movementRow});
+ assert.equal((await f.request('GET')).code,409);
+ const result=await f.request('GET',undefined,'2');
+ assert.equal(result.code,200); assert.equal(result.body.balance,1100);assert.equal(result.body.savingsReserved,10);
+ assert.equal(result.body.supportsMoneyMovements,true);assert.deepEqual(result.body.savingsTracker,movementTracker);assert.deepEqual(f.writes,[]);
+});
+test('v2 PUT confirms complete metadata and refuses older snapshots before writing',async()=>{
+ const f=fixture({storedTracker:movementTracker,planRow:movementRow});
+ const sent={...input(),balance:1100,purchases:movementRow.purchases,savingsTracker:movementTracker,moneyMovementVersion:2};
+ assert.equal((await f.request('PUT',sent)).code,409);
+ assert.equal((await f.request('PUT',{...sent,moneyMovementVersion:undefined},'2')).code,409);
+ assert.equal((await f.request('PUT',input(),'2')).code,409); assert.deepEqual(f.writes,[]);
+ const result=await f.request('PUT',sent,'2');assert.equal(result.code,200);assert.equal(result.body.savingsReserved,10);
+ assert.deepEqual(f.writes.find(w=>w.table==='plans').data.savings_tracker,movementTracker);
 });

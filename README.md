@@ -1,6 +1,6 @@
 # Safe to Spend
 
-Safe to Spend is a privacy-first Expo and React Native app that shows how much money remains after accounting for upcoming bills, with separate savings goals and progress tracking. It uses Supabase for authentication and database storage and an Express REST API deployed on Vercel.
+Safe to Spend is a privacy-first Expo and React Native app that shows how much money remains after accounting for upcoming bills, and pending savings set-asides, with savings goals and progress tracking. It uses Supabase for authentication and database storage and an Express REST API deployed on Vercel.
 
 ## Requirements
 
@@ -101,17 +101,29 @@ Production API: [https://safe-to-spend-chi.vercel.app](https://safe-to-spend-chi
 
 Protected endpoints require a Supabase access token. Plan and profile data are separated by user through Supabase Row Level Security.
 
-## Sprint 5 savings
+## Bills and savings
 
-Savings is an independent goal tracker: goal, current savings, manual contributions, and progress. It does not deduct from the spending budget or tracked balance in either tracking mode. Logging income no longer allocates savings automatically. Existing settings, pending reserve data, and historical transfers remain stored; completed transfers seed the new current savings total without deducting again.
+Safe to spend = spending-account balance − upcoming bill reserve − pending income savings. Exclude money already in savings when entering a starting balance or balance check-in.
 
-Apply `supabase/migrations/20261207003750_independent_savings_tracker.sql`, then deploy the updated API before releasing the client. This additive migration leaves existing values and RLS unchanged. New APIs return `supportsSavingsTracker: true`; tracker controls are unavailable on older APIs, and old clients receive an update-required response when attempting to save against the new storage contract. These Sprint 5 deployment steps have not yet been run against the hosted environment.
+- **Mark paid** records a bill purchase, subtracts its amount from the balance, and removes/advances the unpaid bill. Paying an already-reserved bill leaves safe to spend unchanged. Choose **Already reflected in my balance** if the payment was logged separately or included in a balance check-in.
+- **Add savings** increases the saved total and subtracts from the balance. It covers pending income savings first. The alternate **Already reflected in my balance** records the saved amount without another balance deduction. The app does not move real money between accounts.
+- Goal/current-savings details correct money already saved and do not change the spending balance.
+- **Save from each income** supports an optional percentage or fixed amount. Only future income logged in the app creates a Home reminder, capped by that income and the remaining goal. Pending amounts are immediately excluded from safe to spend. **Mark set aside** subtracts the confirmed transfer from the balance and releases its reserve, leaving safe to spend unchanged. Skipping releases the reserve without changing money. Turning the rule off keeps existing reminders. A goal alone creates no reminders.
+- Activity corrections/deletions adjust linked savings totals and pending targets. Later balance check-ins remain anchors; deleting an income does not undo money already moved to savings. Bill-payment corrections do not recreate the bill schedule.
+
+The existing savings-tracker migration and additive `supabase/migrations/20261209032715_money_movements.sql` are applied. The API is deployed with `supportsMoneyMovements: true`. Clients send `X-Plan-Version: 2` and write `moneyMovementVersion: 2`; once a plan uses the new flows, older clients must update. Historical settings, allocations, contributions, and transfers are preserved and never automatically applied again.
+
+Use **TestFlight 1.0.0 (7)** for these changes; it is valid and available to internal testers. Rehearsal steps are in [demo readiness](docs/demo-readiness.md). Build 5 remains the prior independent-savings version. Expo Go can run the current checkout with email sign-in; Google requires an installed/development build.
 
 ## Verification
 
-Sprint 5 passes local unit/API checks, TypeScript, backend build, all three platform exports, synthetic browser save/retry/reload flows, and a disposable PostgreSQL preservation check. Live Sprint 5 authenticated persistence and physical-device behavior remain unverified.
+See [the final-demo readiness record](docs/demo-readiness.md) for the December 8 checks, current TestFlight status, and the phone rehearsal.
 
-The app has been tested on a physical device for account creation/sign-in, saving a plan, restoring the plan after restarting, signing out, and keeping two users' plans separate.
+Android core flows were also verified natively in SDK 58 Expo Go on an Android 14 emulator, including onboarding, date pickers/system Back, bills, savings, purchases/income, Home modes, history, reopening, and sign-out. No standalone Android APK/Play build is prepared; use the current checkout in Expo Go with email sign-in. Physical-phone reminders and CSV selection still need verification.
+
+Sprint 5 passes local unit/API checks, TypeScript, backend build, all three platform exports, synthetic browser save/retry/reload flows, and a disposable PostgreSQL preservation check. December 8 live checks verified authenticated profile/plan/savings/transaction persistence, fresh sign-in/reload, and two-account isolation; temporary test accounts were deleted afterward. Current-client physical-device behavior still needs a rehearsal.
+
+Earlier releases were tested on a physical device for account creation/sign-in, saving a plan, restoring the plan after restarting, signing out, and keeping two users' plans separate.
 
 ## Technology
 

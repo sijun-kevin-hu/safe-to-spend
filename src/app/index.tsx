@@ -1,3 +1,4 @@
+import { SavingsToSetAside } from "@/components/home/savings-to-set-aside";
 import { SpendingRoom } from "@/components/home/spending-room";
 import { PurchaseHome } from "@/components/home/purchase-home";
 import { ActivitySheet } from "@/components/home/activity-sheet";
@@ -46,6 +47,7 @@ function BalanceHome() {
 
   return <><Screen>
     <SpendingRoom />
+    <SavingsToSetAside />
 
     <View style={ui.card}>
       <Text accessibilityRole="header" style={ui.sectionTitle}>Your balance</Text>
@@ -56,7 +58,7 @@ function BalanceHome() {
       {purchases[0] && <Text style={styles.caption}>Last activity logged: {formatTimestamp(purchases[0].createdAt)}</Text>}
       <View style={styles.entry}>
         <Text accessibilityRole="header" style={ui.sectionTitle}>Balance check-in</Text>
-        <Text style={ui.body}>Check your balance in your banking app, then enter it here. No need to log purchases or income.</Text>
+        <Text style={ui.body}>Enter your spending-account balance, excluding money already in savings. No need to log purchases or income already included.</Text>
         <Text style={ui.label}>Current balance</Text>
         <CurrencyInput accessibilityLabel="Current balance" value={draft} error={!!error}
           onChangeText={(value) => { submitted.current = false; setDraft(value); setError(""); }} />

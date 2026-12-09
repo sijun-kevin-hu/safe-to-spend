@@ -12,16 +12,16 @@ export function SpendingRoom() {
   const [focused, setFocused] = useState(false);
   const detailsId = `spending-calculation-${useId()}`;
   const { balance, balanceUpdatedAt, billItems } = usePlan();
-  const { billsReserved: billsTotal, periodEnd: endDate, payPeriod, reviewDue } = usePlan();
+  const { billsReserved: billsTotal, periodEnd: endDate, payPeriod, reviewDue, savingsReserved } = usePlan();
   const available = balanceUpdatedAt && !reviewDue
-    ? Number(balance) - billsTotal : null;
+    ? Number(balance) - billsTotal - savingsReserved : null;
   const overBudget = available !== null && available < 0;
   let message = "Update your current balance to get started.";
   if (reviewDue) message = "Confirm your balance and choose a new end date.";
   else if (available !== null) message = overBudget
-    ? "Your listed bills exceed your current balance."
+    ? "Your bills and pending savings exceed your current balance."
     : billItems.length > 0
-      ? "After your upcoming bills."
+      ? "After your upcoming bills and pending savings."
       : "Based on what you entered. Add upcoming bills in Plan for a fuller picture.";
 
   return <><View style={[styles.card, overBudget && styles.warning]} accessibilityLiveRegion="polite">
@@ -50,7 +50,8 @@ export function SpendingRoom() {
           <Text style={ui.body}>Upcoming bills</Text>
           <Text selectable style={ui.money}>− {formatCurrency(billsTotal)}</Text>
         </View>
-        <Text style={styles.caption}>Savings goals and contributions are tracked separately.</Text>
+        <View style={styles.row}><Text style={ui.body}>Savings to set aside</Text><Text selectable style={ui.money}>− {formatCurrency(savingsReserved)}</Text></View>
+        <Text style={styles.caption}>Money already moved to savings is excluded from your balance.</Text>
         <View style={[styles.row, styles.result]}>
           <Text style={styles.resultLabel}>Safe to spend</Text>
           <Text selectable style={[ui.money, overBudget && styles.negative]}>{formatCurrency(available)}</Text>
