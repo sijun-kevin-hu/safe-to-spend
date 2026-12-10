@@ -1,12 +1,16 @@
 # December 9 final demo
 
-Checked December 8, 2026. Money-flow changes are in the current uncommitted checkout based on `bc02332`. The prior independent-savings checks below are identified separately.
+Updated December 9, 2026. The current uncommitted checkout based on `818fe5348f1abfd95a0e4ee9be7c14f37d09976b` includes the simplified savings page, Home Savings category, and one-tap set-asides. These changes are now in TestFlight build 9. Earlier money-flow and independent-savings checks below are identified separately.
 
 ## Client to use
 
 Use a current TestFlight build or the current checkout in SDK 58-compatible Expo Go. TestFlight **1.0.0 (4)** was built November 18, before independent savings tracking; it omits the required tracker when saving and the current backend rejects that old contract. Do not use build 4 for the demo.
 
-TestFlight **1.0.0 (7)** contains the new bill-payment, savings-transfer, and income-reminder behavior. EAS build `6bc6cca3-0afd-4d3d-bf13-65df58be5255` finished and its submission `7cb36f8a-257f-4bda-ab3b-9abf00a43244` uploaded successfully to the existing internal TestFlight app. Apple reports `processingState: VALID` and `internalState: IN_BETA_TESTING`; build 7 is available for internal testers. Update Safe to Spend in TestFlight and confirm build **7** before presenting. Do not assume build 5 contains these changes. [EAS build](https://expo.dev/accounts/kevinideas/projects/safe-to-spend/builds/6bc6cca3-0afd-4d3d-bf13-65df58be5255).
+Use TestFlight **1.0.0 (9)** for the latest savings flow: goals removed from setup/Plan; Save from each income retained; separate Purchase / Income / Savings logging; compact pending savings grouped with the relevant controls; direct checkmarked completion; and distinct Savings activity entries. EAS build `f352bc8e-38ac-4d2d-9b68-9e8e03d12b0d` finished successfully. Submission `eb4c57e2-a6b0-4c33-8837-c13d9bf3fea1` uploaded that exact build. Apple confirms `processingState: VALID`, `internalState: IN_BETA_TESTING`, `externalState: READY_FOR_BETA_SUBMISSION`, and `expired: false`. Update Safe to Spend in TestFlight and confirm build **9** before presenting. [EAS build](https://expo.dev/accounts/kevinideas/projects/safe-to-spend/builds/f352bc8e-38ac-4d2d-9b68-9e8e03d12b0d).
+
+The archive matched all 72 current client/config files and excluded local environment, signing and session files. This release reused the existing profile and managed credentials. The first upload stayed queued for over 30 minutes after the build completed and was canceled/retried using the same signed binary; Expo’s normal submission queue then showed about 55 minutes. No further build, paid-plan change, credentials reset, external beta review, or public release was performed. Local checks passed 92 frontend tests, TypeScript, iOS/Android/web exports, and both-mode browser savings/failure/retry/reload checks at 320/390/1280px. Physical-device installation, keyboard, touch and screen-reader behavior for this UI remain unverified.
+
+Build **7** is the earlier bill-payment/savings-transfer release and lacks the December 9 simplified UI.
 
 Build **6** was uploaded but is superseded by build 7, which also corrects upward edits to saved transfers so existing pending targets are covered. Build **5** is valid and available internally but retains the old independent-only savings behavior. No external beta review or public release is requested.
 
@@ -48,9 +52,9 @@ The revised flow now records bill payments and savings movements. **Already refl
 
 ## Phone rehearsal before presenting
 
-The December 9 savings UI described below is local source and is not in TestFlight build 7. Use an updated development build/export for this rehearsal; the existing build retains the earlier controls.
+The December 9 savings UI described below is now in TestFlight build **9**. Build 7 retains the earlier controls.
 
-1. Use a development build/export containing the December 9 UI. **TestFlight build 7** remains the earlier release. Use a dummy demo account. Google requires an installed/development build; use email sign-in in Expo Go.
+1. Install/update to **TestFlight 1.0.0 (9)** and verify the build number. Use a dummy demo account. Google requires an installed/development build; use email sign-in in Expo Go.
 2. Set a $1,000 spending-account balance (excluding existing savings), a payday after the bill date, and a $200 bill before payday. Home should show $800 safe to spend.
 3. In Savings, use **Edit saved total → $50 → Update total**. This keeps balance $1,000 and safe to spend $800. **Add savings → $25 → Record savings** should give balance $975, savings $75, and safe to spend $775.
 4. Mark the $200 bill paid and choose **Pay and subtract from balance**. Balance becomes $775; the bill reserve is released and safe to spend stays $775.
